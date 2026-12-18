@@ -1,0 +1,996 @@
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  Flag,
+  Handshake,
+  Loader2,
+  Play,
+  RefreshCw,
+  RotateCw,
+  Swords,
+} from 'lucide-react';
+import {BotAvatar} from '../../components/chess/BotAvatar.tsx';
+import {ChessBoard} from '../../components/chess/ChessBoard.tsx';
+import {MentorCard} from '../../components/mentors/MentorCard.tsx';
+import {ACADEMY_BOTS} from '../../data/bots.ts';
+import {GUIDED_GAMES} from '../../data/guidedGames.ts';
+import {pickDialogue, selectBotMoveFromCandidates, shouldBotAcceptDraw, shouldBotResign} from '../../engine/botSelector.ts';
+import {stockfishClient} from '../../engine/stockfishClient.ts';
+import {playSound, triggerHaptic} from '../../services/audio.ts';
+import {
+  buildPgnFromMoves,
+  formatSanEs,
+  getMaterialBalance,
+  inspectGameStatus,
+  localizeNotationTextEs,
+  normalizeMoveToUci,
+  tryPlayMove,
+} from '../../services/chessRules.ts';
+import type {
+  ActiveGameRecord,
+  BoardThemeDefinition,
+  BotProfile,
+  EngineStatus,
+  GameMachineState,
+  GuidedGame,
+  PieceColor,
+  SavedGameRecord,
+} from '../../types/index.ts';
+
+const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
+interface PlayViewProps {
+  boardTheme: BoardThemeDefinition;
+  showCoordinates: boolean;
+  showLegalMoves: boolean;
+  animationsEnabled: boolean;
+  soundEnabled: boolean;
+  hapticsEnabled: boolean;
+  activeGame: ActiveGameRecord | null;
+  onSaveActiveGame: (game: ActiveGameRecord | null) => void;
+  onFinishGame: (record: SavedGameRecord, playerWon: boolean) => void;
+  onOpenAnalyze: (gameId: string) => void;
+}
+
+type PlayMode = 'bots' | 'stockfish' | 'guided';
+
+const BOT_STYLE_LABELS: Record<string, string> = {
+  impulsivo: 'Impulsivo',
+  defensivo: 'Defensivo',
+  tactico: 'Táctico',
+  equilibrado: 'Equilibrado',
+  posicional: 'Posicional',
+  finales: 'Finales',
+};
+
+export const PlayView: React.FC<PlayViewProps> = ({
+  boardTheme,
+  showCoordinates,
+  showLegalMoves,
+  animationsEnabled,
+  soundEnabled,
+  hapticsEnabled,
+  activeGame,
+  onSaveActiveGame,
+  onFinishGame,
+  onOpenAnalyze,
+}) => {
+  const [mode, setMode] = useState<PlayMode>('bots');
+  const [gameState, setGameState] = useState<GameMachineState>('SETUP');
+  const [selectedBot, setSelectedBot] = useState<BotProfile>(ACADEMY_BOTS[1]);
+  const [freeDepth, setFreeDepth] = useState(8);
+  const [playerColor, setPlayerColor] = useState<PieceColor>('w');
+  const [orientation, setOrientation] = useState<PieceColor>('w');
+  const [fen, setFen] = useState(START_FEN);
+  const [movesSan, setMovesSan] = useState<string[]>([]);
+  const [lastMove, setLastMove] = useState<{from: string; to: string} | null>(null);
+  const [opponentType, setOpponentType] = useState<'bot' | 'stockfish'>('bot');
+  const [opponentName, setOpponentName] = useState('');
+  const [opponentRating, setOpponentRating] = useState(400);
+  const [dialogue, setDialogue] = useState('');
+  const [resultText, setResultText] = useState('');
+  const [lastSavedGameId, setLastSavedGameId] = useState<string | null>(null);
+  const [engineStatus, setEngineStatus] = useState<EngineStatus>(stockfishClient.getStatus());
+  const [engineError, setEngineError] = useState<string | null>(null);
+
+  // Guided game state
+  const [activeGuided, setActiveGuided] = useState<GuidedGame | null>(null);
+  const [guidedPly, setGuidedPly] = useState(0);
+  const [guidedFen, setGuidedFen] = useState(START_FEN);
+  const [guidedFeedback, setGuidedFeedback] = useState<{ok: boolean; text: string; principle?: string} | null>(null);
+  const [guidedLastMove, setGuidedLastMove] = useState<{from: string; to: string} | null>(null);
+  const [assistanceLevel, setAssistanceLevel] = useState<1 | 2 | 3 | 4>(1);
+  const [showHintManual, setShowHintManual] = useState(false);
+
+  const thinkingRef = useRef(false);
+  const botBadEvalStreakRef = useRef(0);
+
+  useEffect(() => {
+    const unsub = stockfishClient.subscribe(setEngineStatus);
+    return () => {
+      unsub();
+    };
+  }, []);
+
+  const persistFinalGame = useCallback(
+    (
+      finalFen: string,
+      finalMoves: string[],
+      result: SavedGameRecord['result'],
+      termination: string,
+    ) => {
+      const id = `game-${Date.now()}`;
+      const record: SavedGameRecord = {
+        id,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+        opponentType,
+        opponentId: opponentType === 'bot' ? selectedBot.id : 'stockfish-19',
+        opponentName,
+        opponentRating,
+        playerColor,
+        result,
+        termination,
+        pgn: buildPgnFromMoves(finalMoves, {
+          White: playerColor === 'w' ? 'Jugador' : opponentName,
+          Black: playerColor === 'b' ? 'Jugador' : opponentName,
+          Result: result,
+        }),
+        movesSan: finalMoves,
+        finalFen,
+      };
+      setLastSavedGameId(id);
+      setResultText(termination);
+      setGameState('GAME_OVER');
+      onSaveActiveGame(null);
+      const won =
+        (playerColor === 'w' && result === '1-0') || (playerColor === 'b' && result === '0-1');
+      if (won) playSound('victory', soundEnabled);
+      onFinishGame(record, won);
+    },
+    [opponentName, opponentRating, opponentType, playerColor, selectedBot.id, onSaveActiveGame, onFinishGame, soundEnabled],
+  );
+
+  const runEngineTurn = useCallback(
+    async (currentFen: string, currentMoves: string[], activeBot: BotProfile | null, depth: number) => {
+      if (thinkingRef.current) return;
+      const status = inspectGameStatus(currentFen);
+      if (status.isGameOver) {
+        persistFinalGame(currentFen, currentMoves, status.result, status.terminationEs);
+        return;
+      }
+
+      thinkingRef.current = true;
+      setGameState('ENGINE_THINKING');
+      setEngineError(null);
+
+      try {
+        const evals = await stockfishClient.analyze({
+          fen: currentFen,
+          depth: activeBot ? activeBot.searchDepth : depth,
+          movetimeMs: activeBot ? activeBot.moveTimeMs : 950,
+          multiPv: activeBot ? activeBot.multiPvCount : 1,
+        });
+
+        let chosenUci: string | null = null;
+        let wasMistake = false;
+
+        if (activeBot) {
+          const topEval = evals[0] ?? null;
+          const isBad =
+            topEval !== null &&
+            ((topEval.scoreCp !== null && topEval.scoreCp <= activeBot.resignThresholdCp) ||
+              (topEval.mateIn !== null && topEval.mateIn < 0));
+          botBadEvalStreakRef.current = isBad ? botBadEvalStreakRef.current + 1 : 0;
+
+          if (shouldBotResign(activeBot, topEval, botBadEvalStreakRef.current)) {
+            setDialogue(pickDialogue(activeBot.dialogues.lose));
+            persistFinalGame(
+              currentFen,
+              currentMoves,
+              playerColor === 'w' ? '1-0' : '0-1',
+              `${activeBot.name} abandonó la partida`,
+            );
+            return;
+          }
+
+          const picked = selectBotMoveFromCandidates(currentFen, activeBot, evals);
+          chosenUci = picked?.uci ?? null;
+          wasMistake = picked?.isIntentionalMistake ?? false;
+        } else {
+          chosenUci = evals[0]?.bestMoveUci ?? null;
+        }
+
+        if (!chosenUci) {
+          throw new Error('Stockfish no devolvió un movimiento legal.');
+        }
+
+        const played = tryPlayMove(currentFen, chosenUci);
+        if (!played) {
+          throw new Error(`El motor devolvió un movimiento ilegal (${chosenUci}).`);
+        }
+
+        const nextMoves = [...currentMoves, played.move.san];
+        setFen(played.nextFen);
+        setMovesSan(nextMoves);
+        setLastMove({from: played.move.from, to: played.move.to});
+
+        if (played.move.san.includes('+')) {
+          playSound('check', soundEnabled);
+          if (activeBot) setDialogue(pickDialogue(activeBot.dialogues.check));
+        } else if (played.move.captured) {
+          playSound('capture', soundEnabled);
+          if (activeBot) setDialogue(pickDialogue(activeBot.dialogues.capture));
+        } else {
+          playSound('move', soundEnabled);
+          if (activeBot && wasMistake) setDialogue(pickDialogue(activeBot.dialogues.blunder));
+        }
+
+        const afterStatus = inspectGameStatus(played.nextFen, buildPgnFromMoves(nextMoves));
+        if (afterStatus.isGameOver) {
+          if (activeBot) {
+            const botWon =
+              (playerColor === 'w' && afterStatus.result === '0-1') ||
+              (playerColor === 'b' && afterStatus.result === '1-0');
+            setDialogue(pickDialogue(botWon ? activeBot.dialogues.win : activeBot.dialogues.lose));
+          }
+          persistFinalGame(played.nextFen, nextMoves, afterStatus.result, afterStatus.terminationEs);
+        } else {
+          setGameState('PLAYING');
+          onSaveActiveGame({
+            id: 'current',
+            opponentType: activeBot ? 'bot' : 'stockfish',
+            opponentId: activeBot?.id,
+            opponentName: activeBot ? activeBot.name : `Stockfish 19 (Nivel ${depth})`,
+            opponentRating: activeBot ? activeBot.estimatedRating : 1600 + depth * 120,
+            stockfishDepth: depth,
+            playerColor,
+            fen: played.nextFen,
+            pgn: buildPgnFromMoves(nextMoves),
+            movesSan: nextMoves,
+            startedAt: Date.now(),
+            updatedAt: Date.now(),
+          });
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Error al ejecutar Stockfish 19.';
+        setEngineError(msg);
+        setGameState('ENGINE_ERROR');
+      } finally {
+        thinkingRef.current = false;
+      }
+    },
+    [onSaveActiveGame, persistFinalGame, playerColor, soundEnabled],
+  );
+
+  const startNewGame = (type: 'bot' | 'stockfish', bot?: BotProfile) => {
+    stockfishClient.newGame();
+    botBadEvalStreakRef.current = 0;
+    const chosenBot = bot ?? selectedBot;
+    setSelectedBot(chosenBot);
+    setOpponentType(type);
+    setOpponentName(type === 'bot' ? chosenBot.name : `Stockfish 19 · Profundidad ${freeDepth}`);
+    setOpponentRating(type === 'bot' ? chosenBot.estimatedRating : 1600 + freeDepth * 120);
+    setOrientation(playerColor);
+    setFen(START_FEN);
+    setMovesSan([]);
+    setLastMove(null);
+    setResultText('');
+    setLastSavedGameId(null);
+    setEngineError(null);
+    setDialogue(
+      type === 'bot'
+        ? pickDialogue(chosenBot.dialogues.start)
+        : 'Partida libre contra Stockfish 19 en este dispositivo.',
+    );
+
+    if (playerColor === 'b') {
+      runEngineTurn(START_FEN, [], type === 'bot' ? chosenBot : null, freeDepth);
+    } else {
+      setGameState('PLAYING');
+    }
+  };
+
+  const resumeSavedGame = () => {
+    if (!activeGame) return;
+    const matchedBot =
+      activeGame.opponentType === 'bot'
+        ? ACADEMY_BOTS.find((b) => b.id === activeGame.opponentId) ?? ACADEMY_BOTS[0]
+        : null;
+    if (matchedBot) setSelectedBot(matchedBot);
+    setOpponentType(activeGame.opponentType);
+    setOpponentName(activeGame.opponentName);
+    setOpponentRating(activeGame.opponentRating);
+    setFreeDepth(activeGame.stockfishDepth);
+    setPlayerColor(activeGame.playerColor);
+    setOrientation(activeGame.playerColor);
+    setFen(activeGame.fen);
+    setMovesSan(activeGame.movesSan);
+    setLastMove(null);
+    setResultText('');
+    setEngineError(null);
+    setDialogue('Partida reanudada desde tu guardado local.');
+    const st = inspectGameStatus(activeGame.fen);
+    if (st.turn !== activeGame.playerColor && !st.isGameOver) {
+      runEngineTurn(activeGame.fen, activeGame.movesSan, matchedBot, activeGame.stockfishDepth);
+    } else {
+      setGameState('PLAYING');
+    }
+  };
+
+  const handlePlayerMove = (move: {from: string; to: string; promotion?: string}) => {
+    if (gameState !== 'PLAYING') return;
+    const played = tryPlayMove(fen, move);
+    if (!played) return;
+    const nextMoves = [...movesSan, played.move.san];
+    setFen(played.nextFen);
+    setMovesSan(nextMoves);
+    setLastMove({from: move.from, to: move.to});
+    triggerHaptic(15, hapticsEnabled);
+
+    if (played.move.san.includes('+')) playSound('check', soundEnabled);
+    else if (played.move.captured) playSound('capture', soundEnabled);
+    else playSound('move', soundEnabled);
+
+    const status = inspectGameStatus(played.nextFen, buildPgnFromMoves(nextMoves));
+    if (status.isGameOver) {
+      persistFinalGame(played.nextFen, nextMoves, status.result, status.terminationEs);
+      return;
+    }
+
+    runEngineTurn(
+      played.nextFen,
+      nextMoves,
+      opponentType === 'bot' ? selectedBot : null,
+      freeDepth,
+    );
+  };
+
+  const handleOfferDraw = async () => {
+    if (gameState !== 'PLAYING') return;
+    try {
+      const evals = await stockfishClient.analyze({fen, depth: 5, movetimeMs: 450, multiPv: 1});
+      const accepted = shouldBotAcceptDraw(selectedBot, evals[0] ?? null);
+      if (accepted) {
+        setDialogue('Acepto las tablas. ¡Buen combate!');
+        persistFinalGame(fen, movesSan, '1/2-1/2', 'Tablas por mutuo acuerdo');
+      } else {
+        setDialogue('Prefiero seguir luchando en esta posición.');
+      }
+    } catch {
+      setDialogue('No se pudo consultar al motor en este instante.');
+    }
+  };
+
+  const handleResign = () => {
+    const result = playerColor === 'w' ? '0-1' : '1-0';
+    persistFinalGame(fen, movesSan, result, 'Partida abandonada');
+  };
+
+  // Guided game handlers
+  const openGuidedGame = (g: GuidedGame) => {
+    setActiveGuided(g);
+    setGuidedPly(0);
+    setGuidedFen(START_FEN);
+    setGuidedFeedback(null);
+    setGuidedLastMove(null);
+    setShowHintManual(false);
+  };
+
+  const currentCheckpoint = useMemo(() => {
+    if (!activeGuided) return null;
+    return activeGuided.checkpoints.find((c) => c.ply === guidedPly) ?? null;
+  }, [activeGuided, guidedPly]);
+
+  const advanceGuidedAuto = () => {
+    if (!activeGuided || guidedPly >= activeGuided.movesSan.length) return;
+    const san = activeGuided.movesSan[guidedPly];
+    const played = tryPlayMove(guidedFen, san);
+    if (!played) return;
+    setGuidedFen(played.nextFen);
+    setGuidedLastMove({from: played.move.from, to: played.move.to});
+    setGuidedPly((p) => p + 1);
+    setGuidedFeedback(null);
+    setShowHintManual(false);
+    playSound('move', soundEnabled);
+  };
+
+  const handleGuidedMove = (move: {from: string; to: string; promotion?: string}) => {
+    if (!activeGuided || !currentCheckpoint) return;
+    const played = tryPlayMove(guidedFen, move);
+    if (!played) return;
+    const accepted = new Set(
+      [currentCheckpoint.expectedMoveSan, ...(currentCheckpoint.acceptedMovesSan ?? [])]
+        .map((m) => normalizeMoveToUci(guidedFen, m))
+        .filter((x): x is string => Boolean(x)),
+    );
+    if (accepted.has(played.uci)) {
+      const next = tryPlayMove(guidedFen, currentCheckpoint.expectedMoveSan) ?? played;
+      setGuidedFen(next.nextFen);
+      setGuidedLastMove({from: next.move.from, to: next.move.to});
+      setGuidedPly((p) => p + 1);
+      setGuidedFeedback({
+        ok: true,
+        text: currentCheckpoint.explanation,
+        principle: currentCheckpoint.principle,
+      });
+      playSound('success', soundEnabled);
+    } else {
+      setGuidedFeedback({
+        ok: false,
+        text: `Buen intento, pero en esta lección buscamos otra idea. Pista: ${currentCheckpoint.hint}`,
+      });
+      playSound('error', soundEnabled);
+    }
+  };
+
+  const material = useMemo(() => getMaterialBalance(fen), [fen]);
+
+  // Active Game UI
+  if (gameState !== 'SETUP') {
+    const materialLabel =
+      material.diff === 0
+        ? 'Igualado'
+        : material.diff > 0
+          ? `Blancas +${material.diff}`
+          : `Negras +${Math.abs(material.diff)}`;
+
+    return (
+      <div className="mx-auto w-full min-w-0 max-w-5xl overflow-x-clip px-3 py-2.5 sm:px-6 sm:py-4">
+        <div className="mb-2 flex min-w-0 items-center justify-between gap-2 sm:mb-3">
+          <button
+            type="button"
+            onClick={() => {
+              stockfishClient.stop();
+              setGameState('SETUP');
+            }}
+            className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-lg border border-white/10 bg-[#1B2332] px-3 text-xs font-medium text-[#E6EBF5]"
+          >
+            <ArrowLeft className="h-4 w-4 shrink-0" />
+            <span>Rivales</span>
+          </button>
+          <div className="min-w-0 flex-1 text-center">
+            <div className="truncate text-xs font-semibold text-[#E6EBF5]">{opponentName}</div>
+            <div className="truncate font-mono text-[11px] tabular-nums text-[#98A4BA]">
+              {gameState === 'ENGINE_THINKING' ? (
+                <span className="inline-flex items-center gap-1 text-[#D4AF37]">
+                  <Loader2 className="h-3 w-3 animate-spin" /> Pensando…
+                </span>
+              ) : (
+                materialLabel
+              )}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setOrientation((o) => (o === 'w' ? 'b' : 'w'))}
+            aria-label="Girar tablero"
+            className="inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#1B2332] text-[#E6EBF5]"
+          >
+            <RotateCw className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="grid min-w-0 grid-cols-1 gap-2.5 sm:gap-5 md:grid-cols-[minmax(0,440px)_1fr] md:items-start lg:grid-cols-[minmax(0,480px)_1fr]">
+          {/* Mobile compact opponent status strip above the board */}
+          <div className="flex min-w-0 items-center gap-2.5 rounded-xl border border-white/8 bg-[#151B27] px-3 py-1.5 md:hidden">
+            {opponentType === 'bot' && <BotAvatar bot={selectedBot} size="sm" />}
+            <p className="min-w-0 flex-1 truncate text-xs text-[#E6EBF5]/90">
+              {dialogue ? `“${dialogue}”` : opponentType === 'bot' ? selectedBot.title : `Stockfish · Nivel ${freeDepth}`}
+            </p>
+          </div>
+
+          <div className="mx-auto w-full min-w-0 max-w-[min(100%,calc(100dvh-295px),480px)] md:max-w-[min(100%,calc(100dvh-220px),480px)]">
+            <ChessBoard
+              fen={fen}
+              orientation={orientation}
+              allowedColor={playerColor}
+              interactive={gameState === 'PLAYING'}
+              onMove={handlePlayerMove}
+              lastMove={lastMove}
+              theme={boardTheme}
+              showCoordinates={showCoordinates}
+              showLegalMoves={showLegalMoves}
+              animationsEnabled={animationsEnabled}
+            />
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-2.5 sm:gap-3.5">
+            {/* Desktop full opponent card */}
+            <div className="hidden rounded-xl border border-white/10 bg-[#1B2332] p-4 md:block">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  {opponentType === 'bot' && <BotAvatar bot={selectedBot} size="sm" />}
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-semibold text-[#E6EBF5]">{opponentName}</div>
+                    <div className="font-mono text-xs tabular-nums text-[#98A4BA]">
+                      Material: {materialLabel}
+                    </div>
+                  </div>
+                </div>
+                {gameState === 'ENGINE_THINKING' && (
+                  <span className="inline-flex items-center gap-1.5 text-xs text-[#D4AF37]">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Pensando…
+                  </span>
+                )}
+              </div>
+              {dialogue && (
+                <p className="mt-3 border-t border-white/8 pt-2.5 text-sm text-[#E6EBF5]/90">
+                  “{dialogue}”
+                </p>
+              )}
+            </div>
+
+            {gameState === 'ENGINE_ERROR' && engineError && (
+              <div className="rounded-xl border border-red-500/40 bg-red-950/50 p-3.5 sm:p-4">
+                <div className="flex items-center gap-2 text-sm font-semibold text-red-200">
+                  <AlertTriangle className="h-4 w-4 shrink-0" />
+                  El motor no respondió
+                </div>
+                <p className="mt-1 text-xs text-red-100/90">{engineError}</p>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await stockfishClient.restart();
+                      setEngineError(null);
+                      const st = inspectGameStatus(fen);
+                      if (st.turn !== playerColor) {
+                        runEngineTurn(
+                          fen,
+                          movesSan,
+                          opponentType === 'bot' ? selectedBot : null,
+                          freeDepth,
+                        );
+                      } else {
+                        setGameState('PLAYING');
+                      }
+                    } catch (e) {
+                      setEngineError(e instanceof Error ? e.message : 'Fallo al reiniciar el motor.');
+                    }
+                  }}
+                  className="mt-3 inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-[#D4AF37] px-3.5 text-xs font-semibold text-[#10141D]"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  Reintentar
+                </button>
+              </div>
+            )}
+
+            {gameState === 'GAME_OVER' && (
+              <div className="rounded-xl border border-[#D4AF37]/40 bg-[#1B2332] p-3.5 sm:p-4">
+                <div className="text-xs text-[#D4AF37]">Fin de la partida</div>
+                <div className="mt-0.5 text-base font-bold text-[#E6EBF5] sm:mt-1 sm:text-lg">
+                  {resultText}
+                </div>
+                <div className="mt-2.5 flex flex-wrap gap-2 sm:mt-3">
+                  {lastSavedGameId && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenAnalyze(lastSavedGameId)}
+                      className="min-h-[42px] flex-1 rounded-lg bg-[#D4AF37] px-4 text-sm font-semibold text-[#10141D]"
+                    >
+                      Analizar partida
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => startNewGame(opponentType, selectedBot)}
+                    className="min-h-[42px] rounded-lg border border-white/15 px-4 text-sm text-[#E6EBF5]"
+                  >
+                    Revancha
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Mobile 1-line horizontal move tape */}
+            <div className="no-scrollbar flex items-center gap-2 overflow-x-auto rounded-xl border border-white/8 bg-[#151B27] px-3 py-2 font-mono text-xs tabular-nums md:hidden">
+              {movesSan.length === 0 ? (
+                <span className="text-[#98A4BA]/80">Tu turno: mueve una pieza</span>
+              ) : (
+                Array.from({length: Math.ceil(movesSan.length / 2)}).map((_, row) => (
+                  <span key={row} className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap">
+                    <span className="text-[#98A4BA]">{row + 1}.</span>
+                    <span className="text-[#E6EBF5]">{formatSanEs(movesSan[row * 2])}</span>
+                    {movesSan[row * 2 + 1] && (
+                      <span className="text-[#E6EBF5]/80">{formatSanEs(movesSan[row * 2 + 1])}</span>
+                    )}
+                  </span>
+                ))
+              )}
+            </div>
+
+            {/* Desktop vertical move list */}
+            <div className="hidden max-h-56 overflow-y-auto rounded-xl border border-white/10 bg-[#151B27] p-3 md:block">
+              <div className="mb-1.5 text-xs font-medium text-[#98A4BA]">Jugadas</div>
+              {movesSan.length === 0 ? (
+                <p className="text-xs text-[#98A4BA]/70">Realiza tu primera jugada en el tablero.</p>
+              ) : (
+                <div className="grid grid-cols-[auto_1fr_1fr] gap-x-4 gap-y-1 font-mono text-xs tabular-nums">
+                  {Array.from({length: Math.ceil(movesSan.length / 2)}).map((_, row) => (
+                    <React.Fragment key={row}>
+                      <span className="text-[#98A4BA]">{row + 1}.</span>
+                      <span className="text-[#E6EBF5]">{formatSanEs(movesSan[row * 2])}</span>
+                      <span className="text-[#E6EBF5]/85">
+                        {movesSan[row * 2 + 1] ? formatSanEs(movesSan[row * 2 + 1]) : ''}
+                      </span>
+                    </React.Fragment>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {gameState === 'PLAYING' && (
+              <div className="flex gap-2">
+                {opponentType === 'bot' && (
+                  <button
+                    type="button"
+                    onClick={handleOfferDraw}
+                    className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-lg border border-white/15 bg-[#1B2332] px-3 text-xs font-medium text-[#E6EBF5] transition hover:border-[#D4AF37]/45"
+                  >
+                    <Handshake className="h-4 w-4 text-[#D4AF37]" />
+                    Tablas
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleResign}
+                  className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-lg border border-red-500/30 bg-red-950/30 px-3 text-xs font-medium text-red-200 transition hover:bg-red-950/45"
+                >
+                  <Flag className="h-4 w-4" />
+                  Rendirse
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Active Guided Game View
+  if (activeGuided) {
+    const done = guidedPly >= activeGuided.movesSan.length;
+    return (
+      <div className="mx-auto w-full min-w-0 max-w-5xl overflow-x-clip px-3 py-3.5 sm:px-6 sm:py-4">
+        <div className="mb-3 flex min-w-0 items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveGuided(null)}
+            className="inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-lg border border-white/10 bg-[#1B2332] px-3 text-xs font-medium text-[#E6EBF5]"
+          >
+            <ArrowLeft className="h-4 w-4 shrink-0" />
+            <span>Partidas</span>
+          </button>
+          <span className="truncate font-mono text-xs tabular-nums text-[#98A4BA]">
+            Jugada {Math.floor(guidedPly / 2) + 1} · {guidedPly}/{activeGuided.movesSan.length}
+          </span>
+        </div>
+
+        <div className="grid min-w-0 grid-cols-1 gap-3 sm:gap-5 md:grid-cols-[minmax(0,440px)_1fr] md:items-start lg:grid-cols-[minmax(0,480px)_1fr]">
+          <div className="mx-auto w-full min-w-0 max-w-[min(100%,calc(100dvh-285px),480px)] md:max-w-[min(100%,calc(100dvh-220px),480px)]">
+            <ChessBoard
+              fen={guidedFen}
+              orientation={activeGuided.playerColor}
+              allowedColor={activeGuided.playerColor}
+              interactive={Boolean(currentCheckpoint) && !done}
+              onMove={handleGuidedMove}
+              lastMove={guidedLastMove}
+              arrows={currentCheckpoint?.arrows}
+              theme={boardTheme}
+              showCoordinates={showCoordinates}
+              showLegalMoves={showLegalMoves}
+              animationsEnabled={animationsEnabled}
+            />
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-3.5">
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0 text-xs text-[#D4AF37]">{activeGuided.theme}</div>
+                <div className="flex shrink-0 items-center gap-1 rounded-lg bg-[#1B2332] p-0.5 text-[11px]">
+                  {([1, 2, 3, 4] as const).map((lvl) => (
+                    <button
+                      key={lvl}
+                      type="button"
+                      onClick={() => {
+                        setAssistanceLevel(lvl);
+                        setShowHintManual(false);
+                      }}
+                      className={`min-h-[34px] min-w-[34px] shrink-0 whitespace-nowrap rounded px-2 font-medium transition ${
+                        assistanceLevel === lvl
+                          ? 'bg-[#D4AF37] text-[#10141D]'
+                          : 'text-[#98A4BA] hover:text-white'
+                      }`}
+                    >
+                      N{lvl}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <h2 className="mt-1 text-xl font-bold text-[#E6EBF5]">{activeGuided.title}</h2>
+              <p className="mt-0.5 text-[11px] text-[#98A4BA]">
+                {assistanceLevel === 1
+                  ? 'Nivel 1: Guía completa del maestro en cada parada.'
+                  : assistanceLevel === 2
+                    ? 'Nivel 2: Interviene al cometer errores o en momentos clave.'
+                    : assistanceLevel === 3
+                      ? 'Nivel 3: Solo muestra pista si la solicitas.'
+                      : 'Nivel 4: Modo independiente sin asistencia.'}
+              </p>
+            </div>
+
+            {assistanceLevel <= 2 || showHintManual || done || guidedFeedback ? (
+              <MentorCard
+                mentorId={currentCheckpoint?.mentorId ?? activeGuided.mentorId}
+                mood={guidedFeedback ? (guidedFeedback.ok ? 'happy' : 'warning') : 'neutral'}
+                message={
+                  done
+                    ? localizeNotationTextEs(activeGuided.summary)
+                    : guidedFeedback
+                      ? localizeNotationTextEs(guidedFeedback.text)
+                      : currentCheckpoint
+                        ? assistanceLevel === 1 || showHintManual
+                          ? localizeNotationTextEs(
+                              `${currentCheckpoint.prompt}${showHintManual ? ` Pista: ${currentCheckpoint.hint}` : ''}`,
+                            )
+                          : 'Encuentra la mejor jugada para continuar esta partida.'
+                        : `Observa la jugada ${formatSanEs(activeGuided.movesSan[guidedPly])} y avanza cuando estés listo.`
+                }
+                principle={
+                  assistanceLevel <= 2 || guidedFeedback?.ok
+                    ? guidedFeedback?.principle
+                      ? localizeNotationTextEs(guidedFeedback.principle)
+                      : undefined
+                    : undefined
+                }
+              />
+            ) : (
+              <div className="rounded-xl border border-white/10 bg-[#1B2332] p-4 text-sm text-[#E6EBF5]">
+                {currentCheckpoint
+                  ? 'Tu turno: decide la mejor jugada por ti mismo.'
+                  : `Pulsa para reproducir ${formatSanEs(activeGuided.movesSan[guidedPly])}.`}
+                {assistanceLevel === 3 && currentCheckpoint && (
+                  <button
+                    type="button"
+                    onClick={() => setShowHintManual(true)}
+                    className="mt-3 block text-xs font-semibold text-[#D4AF37] hover:underline"
+                  >
+                    Pedir pista al maestro
+                  </button>
+                )}
+              </div>
+            )}
+
+            {!done && !currentCheckpoint && (
+              <button
+                type="button"
+                onClick={advanceGuidedAuto}
+                className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#D4AF37] px-4 text-sm font-semibold text-[#10141D]"
+              >
+                Reproducir siguiente jugada ({formatSanEs(activeGuided.movesSan[guidedPly])})
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            )}
+
+            {done && (
+              <button
+                type="button"
+                onClick={() => setActiveGuided(null)}
+                className="min-h-[46px] w-full rounded-xl bg-[#35C98A] px-4 text-sm font-semibold text-[#10141D]"
+              >
+                Finalizar partida guiada
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Lobby Setup
+  return (
+    <div className="mx-auto w-full min-w-0 max-w-5xl space-y-4 overflow-x-clip px-3 py-3.5 sm:space-y-5 sm:px-6 lg:py-6">
+      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="font-display-serif text-2xl font-bold text-[#E6EBF5]">Jugar</h1>
+          <p className="mt-1 text-sm text-[#98A4BA]">
+            Desafía a los guardianes, al motor o juega partidas guiadas.
+          </p>
+        </div>
+
+        <div className="grid w-full grid-cols-3 gap-1 rounded-xl bg-[#1B2332] p-1 sm:inline-flex sm:w-auto sm:items-center">
+          {([
+            ['bots', 'Bots', 'Bots'],
+            ['stockfish', 'Stockfish', 'Stockfish 19'],
+            ['guided', 'Guiadas', 'Partidas guiadas'],
+          ] as const).map(([key, mobileLabel, fullLabel]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setMode(key)}
+              className={`min-h-[40px] min-w-0 whitespace-nowrap rounded-lg px-2 text-center text-[11px] font-semibold transition sm:px-3 sm:text-xs ${
+                mode === key ? 'bg-[#D4AF37] text-[#10141D]' : 'text-[#98A4BA] hover:text-white'
+              }`}
+            >
+              <span className="sm:hidden">{mobileLabel}</span>
+              <span className="hidden sm:inline">{fullLabel}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Resume active game */}
+      {activeGame && (
+        <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-[#D4AF37]/40 bg-[#1B2332] p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <div className="text-xs text-[#D4AF37]">Partida guardada en curso</div>
+            <div className="truncate text-sm font-semibold text-[#E6EBF5]">
+              Contra {activeGame.opponentName} · {Math.ceil(activeGame.movesSan.length / 2)} jugadas
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
+            <button
+              type="button"
+              onClick={resumeSavedGame}
+              className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg bg-[#D4AF37] px-4 text-xs font-semibold text-[#10141D]"
+            >
+              <Play className="h-3.5 w-3.5 shrink-0" />
+              Reanudar
+            </button>
+            <button
+              type="button"
+              onClick={() => onSaveActiveGame(null)}
+              className="min-h-[42px] rounded-lg border border-white/15 px-3 text-xs text-[#98A4BA] hover:text-white"
+            >
+              Descartar
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Color selector */}
+      {mode !== 'guided' && (
+        <div className="flex items-center gap-2 text-xs text-[#98A4BA] sm:gap-3">
+          <span className="shrink-0">Jugar con:</span>
+          <div className="grid flex-1 grid-cols-2 gap-2 sm:flex sm:flex-none">
+            {([
+              ['w', 'Blancas'],
+              ['b', 'Negras'],
+            ] as const).map(([c, label]) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setPlayerColor(c)}
+                className={`min-h-[40px] rounded-lg border px-4 font-medium transition ${
+                  playerColor === c
+                    ? 'border-[#D4AF37] bg-[#D4AF37]/15 text-[#E6EBF5]'
+                    : 'border-white/10 bg-[#1B2332] text-[#98A4BA]'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {mode === 'bots' && (
+        <div className="grid min-w-0 grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3.5 lg:grid-cols-4">
+          {ACADEMY_BOTS.map((bot) => (
+            <button
+              key={bot.id}
+              type="button"
+              onClick={() => startNewGame('bot', bot)}
+              className="group flex min-w-0 items-center justify-between gap-3 overflow-hidden rounded-2xl border border-white/10 bg-[#1B2332] p-3.5 text-left transition duration-150 hover:border-[#D4AF37]/60 hover:bg-[#20293B] sm:flex-col sm:items-stretch sm:justify-between sm:p-4 sm:hover:-translate-y-0.5"
+            >
+              <div className="flex min-w-0 flex-1 items-center gap-3 sm:block">
+                <div className="shrink-0 sm:flex sm:items-start sm:justify-between sm:gap-2">
+                  <BotAvatar bot={bot} size="md" />
+                  <span className="hidden font-mono text-xs tabular-nums text-[#D4AF37] sm:inline">
+                    {bot.estimatedRating}
+                  </span>
+                </div>
+                <div className="min-w-0 flex-1 sm:mt-3">
+                  <div className="flex items-baseline justify-between gap-2 sm:block">
+                    <h3 className="truncate text-sm font-semibold text-[#E6EBF5] sm:text-base">
+                      {bot.name}
+                    </h3>
+                    <span className="shrink-0 font-mono text-xs tabular-nums text-[#D4AF37] sm:hidden">
+                      {bot.estimatedRating}
+                    </span>
+                  </div>
+                  <div className="truncate text-xs text-[#98A4BA]">
+                    {bot.title} · {BOT_STYLE_LABELS[bot.style] ?? bot.style}
+                  </div>
+                  <p className="mt-1 line-clamp-2 text-xs leading-snug text-[#E6EBF5]/75 sm:mt-2 sm:line-clamp-none sm:leading-relaxed">
+                    {bot.personality}
+                  </p>
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center justify-center rounded-lg bg-[#D4AF37]/12 p-2.5 text-[#D4AF37] transition group-hover:bg-[#D4AF37] group-hover:text-[#10141D] sm:mt-4 sm:justify-between sm:rounded-none sm:border-t sm:border-white/6 sm:bg-transparent sm:p-0 sm:pt-2.5 sm:text-xs sm:font-semibold sm:group-hover:bg-transparent sm:group-hover:text-[#D4AF37]">
+                <span className="inline-flex items-center gap-1.5">
+                  <Swords className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+                  <span className="hidden sm:inline">Desafiar</span>
+                </span>
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {mode === 'stockfish' && (
+        <div className="max-w-xl rounded-2xl border border-white/10 bg-[#1B2332] p-5">
+          <h2 className="text-lg font-semibold text-[#E6EBF5]">Stockfish 19</h2>
+          <p className="mt-1 text-sm text-[#98A4BA]">
+            Elige la fuerza del motor y juega al instante sin conexión.
+          </p>
+
+          <div className="mt-5">
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-[#E6EBF5]">Nivel de fuerza</span>
+              <span className="font-mono font-semibold tabular-nums text-[#D4AF37]">
+                Nivel {freeDepth}
+              </span>
+            </div>
+            <input
+              type="range"
+              min={1}
+              max={14}
+              value={freeDepth}
+              onChange={(e) => setFreeDepth(Number(e.target.value))}
+              className="mt-2 w-full accent-[#D4AF37]"
+            />
+            <div className="mt-1 flex justify-between text-[11px] text-[#98A4BA]">
+              <span>Rápido (1)</span>
+              <span>Intermedio (7)</span>
+              <span>Fuerte (14)</span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => startNewGame('stockfish')}
+            className="mt-5 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#D4AF37] px-5 text-sm font-semibold text-[#10141D] hover:bg-[#E8C95F]"
+          >
+            <Swords className="h-4 w-4" />
+            Iniciar partida
+          </button>
+        </div>
+      )}
+
+      {mode === 'guided' && (
+        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+          {GUIDED_GAMES.map((g) => (
+            <button
+              key={g.id}
+              type="button"
+              onClick={() => openGuidedGame(g)}
+              className="flex min-w-0 flex-col justify-between overflow-hidden rounded-xl border border-white/10 bg-[#1B2332] p-4 text-left transition hover:border-[#D4AF37]/50"
+            >
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs text-[#98A4BA]">
+                  <span className="min-w-0 truncate">{g.theme}</span>
+                  <span className="shrink-0 font-mono text-[#D4AF37] tabular-nums">
+                    {g.playerColor === 'w' ? 'Blancas' : 'Negras'} · {g.result}
+                  </span>
+                </div>
+                <h3 className="mt-1.5 break-words text-base font-semibold leading-snug text-[#E6EBF5]">
+                  {g.title}
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-[#98A4BA]">{g.subtitle}</p>
+              </div>
+              <div className="mt-3 text-xs font-semibold text-[#35C98A]">
+                {g.checkpoints.length} paradas interactivas · Abrir
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};

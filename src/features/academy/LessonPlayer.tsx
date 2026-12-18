@@ -1,0 +1,588 @@
+import React, {useEffect, useMemo, useState} from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Award,
+  CheckCircle2,
+  Lightbulb,
+  RotateCcw,
+} from 'lucide-react';
+import {ChessBoard} from '../../components/chess/ChessBoard.tsx';
+import {MentorCard} from '../../components/mentors/MentorCard.tsx';
+import {pickMentorLine} from '../../components/mentors/mentorData.ts';
+import {playSound, triggerHaptic} from '../../services/audio.ts';
+import {
+  localizeNotationTextEs,
+  normalizeMoveToUci,
+  tryPlayMove,
+} from '../../services/chessRules.ts';
+import type {
+  BoardArrow,
+  BoardThemeDefinition,
+  LessonDefinition,
+  LessonMachineState,
+  MentorMood,
+  SquareHighlight,
+} from '../../types/index.ts';
+
+interface LessonPlayerProps {
+  lesson: LessonDefinition;
+  initialExerciseIndex?: number;
+  boardTheme: BoardThemeDefinition;
+  showCoordinates: boolean;
+  showLegalMoves: boolean;
+  animationsEnabled: boolean;
+  soundEnabled: boolean;
+  hapticsEnabled: boolean;
+  onExit: () => void;
+  onProgressTick: (payload: {
+    lessonId: string;
+    exerciseIndex: number;
+    correctCount: number;
+    errorCount: number;
+    hintsUsed: number;
+  }) => void;
+  onRecordAttempt: (payload: {
+    skill: LessonDefinition['skill'];
+    wasCorrect: boolean;
+    exerciseId: string;
+    fen: string;
+    solutionUci: string;
+    prompt: string;
+    explanation: string;
+  }) => void;
+  onComplete: (result: {
+    lesson: LessonDefinition;
+    accuracy: number;
+    hintsUsed: number;
+  }) => void;
+}
+
+export const LessonPlayer: React.FC<LessonPlayerProps> = ({
+  lesson,
+  initialExerciseIndex = 0,
+  boardTheme,
+  showCoordinates,
+  showLegalMoves,
+  animationsEnabled,
+  soundEnabled,
+  hapticsEnabled,
+  onExit,
+  onProgressTick,
+  onRecordAttempt,
+  onComplete,
+}) => {
+  const [machineState, setMachineState] = useState<LessonMachineState>(
+    initialExerciseIndex > 0 ? 'AWAITING_INPUT' : 'INTRO',
+  );
+  const [exerciseIndex, setExerciseIndex] = useState(
+    Math.min(initialExerciseIndex, lesson.exercises.length - 1),
+  );
+  const [hintLevel, setHintLevel] = useState(0);
+  const [displayFen, setDisplayFen] = useState(lesson.exercises[Math.min(initialExerciseIndex, lesson.exercises.length - 1)].fen);
+  const [lastMove, setLastMove] = useState<{from: string; to: string} | null>(null);
+  const [selectedSquares, setSelectedSquares] = useState<string[]>([]);
+  const [correctCount, setCorrectCount] = useState(0);
+  const [errorCount, setErrorCount] = useState(0);
+  const [totalHintsUsed, setTotalHintsUsed] = useState(0);
+  const [answeredCurrentCorrectly, setAnsweredCurrentCorrectly] = useState(false);
+  const [currentMessage, setCurrentMessage] = useState('');
+  const [mentorMood, setMentorMood] = useState<MentorMood>('neutral');
+
+  const exercise = lesson.exercises[exerciseIndex];
+
+  useEffect(() => {
+    setDisplayFen(exercise.fen);
+    setLastMove(null);
+    setSelectedSquares([]);
+    setHintLevel(0);
+    setAnsweredCurrentCorrectly(false);
+    setCurrentMessage(exercise.prompt);
+    setMentorMood('thinking');
+  }, [exercise]);
+
+  useEffect(() => {
+    if (machineState !== 'SUMMARY' && machineState !== 'INTRO') {
+      onProgressTick({
+        lessonId: lesson.id,
+        exerciseIndex,
+        correctCount,
+        errorCount,
+        hintsUsed: totalHintsUsed,
+      });
+    }
+  }, [exerciseIndex, correctCount, errorCount, totalHintsUsed, machineState, lesson.id, onProgressTick]);
+
+  const activeHighlights = useMemo<SquareHighlight[]>(() => {
+    const list: SquareHighlight[] = [...(exercise.highlights ?? [])];
+    if (hintLevel >= 3 && exercise.hintPieceSquare) {
+      list.push({square: exercise.hintPieceSquare, color: 'violet'});
+    }
+    return list;
+  }, [exercise, hintLevel]);
+
+  const activeArrows = useMemo<BoardArrow[]>(() => {
+    const list: BoardArrow[] = [...(exercise.arrows ?? [])];
+    if (hintLevel >= 4 && exercise.hintArrow) {
+      list.push(exercise.hintArrow);
+    }
+    return list;
+  }, [exercise, hintLevel]);
+
+  const handleSuccess = (customMessage?: string) => {
+    setMachineState('FEEDBACK_CORRECT');
+    setMentorMood('happy');
+    setCurrentMessage(
+      customMessage ??
+        `${pickMentorLine(lesson.mentorId, 'praiseLines', exerciseIndex)} ${exercise.successExplanation}`,
+    );
+    if (!answeredCurrentCorrectly) {
+      setCorrectCount((c) => c + 1);
+      setAnsweredCurrentCorrectly(true);
+    }
+    playSound('success', soundEnabled);
+    triggerHaptic(20, hapticsEnabled);
+    onRecordAttempt({
+      skill: lesson.skill,
+      wasCorrect: true,
+      exerciseId: exercise.id,
+      fen: exercise.fen,
+      solutionUci: exercise.solutions?.[0] ?? '',
+      prompt: exercise.prompt,
+      explanation: exercise.successExplanation,
+    });
+  };
+
+  const handleWrong = (customMessage?: string) => {
+    setMachineState('FEEDBACK_ERROR');
+    setMentorMood('warning');
+    setCurrentMessage(
+      customMessage ??
+        `${pickMentorLine(lesson.mentorId, 'mistakeLines', errorCount)} ${exercise.errorExplanation}`,
+    );
+    setErrorCount((e) => e + 1);
+    playSound('error', soundEnabled);
+    triggerHaptic([30, 40, 30], hapticsEnabled);
+    onRecordAttempt({
+      skill: lesson.skill,
+      wasCorrect: false,
+      exerciseId: exercise.id,
+      fen: exercise.fen,
+      solutionUci: exercise.solutions?.[0] ?? '',
+      prompt: exercise.prompt,
+      explanation: exercise.errorExplanation,
+    });
+  };
+
+  const handleBoardMove = (move: {from: string; to: string; promotion?: string}) => {
+    if (machineState !== 'AWAITING_INPUT') return;
+    const played = tryPlayMove(displayFen, move);
+    if (!played) return;
+
+    const acceptedSet = new Set(
+      [...exercise.solutions, ...(exercise.acceptableAlternatives ?? [])]
+        .map((m) => normalizeMoveToUci(exercise.fen, m))
+        .filter((x): x is string => Boolean(x)),
+    );
+
+    setDisplayFen(played.nextFen);
+    setLastMove({from: move.from, to: move.to});
+
+    if (acceptedSet.has(played.uci)) {
+      handleSuccess();
+    } else {
+      handleWrong();
+    }
+  };
+
+  const handleToggleSquare = (square: string) => {
+    if (machineState !== 'AWAITING_INPUT') return;
+    setSelectedSquares((prev) =>
+      prev.includes(square) ? prev.filter((s) => s !== square) : [...prev, square],
+    );
+  };
+
+  const handleVerifySelection = () => {
+    const targets = new Set(exercise.targetSquares ?? []);
+    const chosen = new Set(selectedSquares);
+    const exactMatch =
+      targets.size === chosen.size && [...targets].every((sq) => chosen.has(sq));
+    if (exactMatch) {
+      handleSuccess();
+    } else {
+      handleWrong();
+    }
+  };
+
+  const handleChoice = (choiceId: string) => {
+    if (machineState !== 'AWAITING_INPUT' || !exercise.choices) return;
+    const picked = exercise.choices.find((c) => c.id === choiceId);
+    if (!picked) return;
+    if (picked.moveUci) {
+      const played = tryPlayMove(exercise.fen, picked.moveUci);
+      if (played) {
+        setDisplayFen(played.nextFen);
+        setLastMove({from: played.move.from, to: played.move.to});
+      }
+    }
+    if (picked.isCorrect) handleSuccess(picked.feedback);
+    else handleWrong(picked.feedback);
+  };
+
+  const handleRetryPosition = () => {
+    setDisplayFen(exercise.fen);
+    setLastMove(null);
+    setSelectedSquares([]);
+    setMachineState('AWAITING_INPUT');
+    setMentorMood('thinking');
+    setCurrentMessage(exercise.prompt);
+  };
+
+  const handleNextHint = () => {
+    if (hintLevel >= 5) return;
+    const next = hintLevel + 1;
+    setHintLevel(next);
+    setTotalHintsUsed((h) => h + 1);
+    setMentorMood('neutral');
+    setCurrentMessage(
+      `Pista ${next}/5: ${exercise.hints[next - 1]}`,
+    );
+  };
+
+  const handleAdvance = () => {
+    if (exerciseIndex + 1 >= lesson.exercises.length) {
+      const accuracy = Math.round(
+        (Math.max(1, correctCount) / Math.max(1, correctCount + errorCount)) * 100,
+      );
+      setMachineState('SUMMARY');
+      playSound('victory', soundEnabled);
+      onComplete({lesson, accuracy: Math.min(100, accuracy), hintsUsed: totalHintsUsed});
+    } else {
+      setExerciseIndex((i) => i + 1);
+      setMachineState('AWAITING_INPUT');
+    }
+  };
+
+  const accuracyDisplay = Math.min(
+    100,
+    Math.round((correctCount / Math.max(1, lesson.exercises.length)) * 100),
+  );
+
+  const isPracticeActive = machineState !== 'INTRO' && machineState !== 'SUMMARY';
+
+  return (
+    <div
+      className={`mx-auto w-full min-w-0 max-w-5xl overflow-x-clip px-3 sm:px-6 ${
+        isPracticeActive
+          ? 'flex h-[100dvh] flex-col pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.6rem,env(safe-area-inset-bottom))] md:block md:h-auto md:py-4'
+          : 'py-3 sm:py-4'
+      }`}
+    >
+      {/* Top progress header */}
+      <div className="mb-2 flex shrink-0 items-center justify-between gap-2.5 sm:mb-4 sm:gap-3">
+        <button
+          type="button"
+          onClick={onExit}
+          className="inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/10 bg-[#1B2332] px-2.5 text-xs font-medium text-[#E6EBF5] hover:border-[#D4AF37]/40 sm:min-h-[40px] sm:px-3"
+        >
+          <ArrowLeft className="h-4 w-4 shrink-0" />
+          <span>Salir</span>
+        </button>
+
+        <div className="min-w-0 flex-1 text-center">
+          <div className="truncate text-xs text-[#D4AF37]">
+            {localizeNotationTextEs(lesson.title)}
+          </div>
+          <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[#1B2332] sm:mt-1.5">
+            <div
+              className="h-full rounded-full bg-[#35C98A] transition-all duration-300"
+              style={{
+                width:
+                  machineState === 'SUMMARY'
+                    ? '100%'
+                    : `${((exerciseIndex + (machineState === 'FEEDBACK_CORRECT' ? 1 : 0)) / lesson.exercises.length) * 100}%`,
+              }}
+            />
+          </div>
+        </div>
+
+        <span className="shrink-0 font-mono text-xs tabular-nums text-[#98A4BA]">
+          {machineState === 'SUMMARY'
+            ? `${lesson.exercises.length}/${lesson.exercises.length}`
+            : `${exerciseIndex + 1}/${lesson.exercises.length}`}
+        </span>
+      </div>
+
+      {/* INTRO */}
+      {machineState === 'INTRO' && (
+        <div className="mx-auto max-w-2xl rounded-2xl border border-[#D4AF37]/25 bg-[#1B2332] p-5 sm:p-7">
+          <p className="text-xs font-medium text-[#D4AF37]">
+            Lección interactiva · {lesson.exercises.length} posiciones verificadas
+          </p>
+          <h2 className="mt-1 text-2xl font-bold text-[#E6EBF5]">
+            {localizeNotationTextEs(lesson.title)}
+          </h2>
+          <p className="mt-2 text-sm text-[#98A4BA]">
+            {localizeNotationTextEs(lesson.subtitle)}
+          </p>
+
+          <div className="mt-4">
+            <MentorCard
+              mentorId={lesson.mentorId}
+              mood="neutral"
+              message={localizeNotationTextEs(lesson.conceptSummary)}
+            />
+          </div>
+
+          <div className="mt-5">
+            <h3 className="text-xs font-semibold text-[#98A4BA]">Objetivos de esta etapa</h3>
+            <ul className="mt-2 space-y-1.5 text-sm text-[#E6EBF5]/90">
+              {lesson.objectives.map((obj) => (
+                <li key={obj} className="flex items-start gap-2">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#35C98A]" />
+                  <span>{obj}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setMachineState('AWAITING_INPUT')}
+            className="mt-6 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#D4AF37] px-5 text-sm font-semibold text-[#10141D] hover:bg-[#E8C95F]"
+          >
+            Comenzar práctica en el tablero
+            <ArrowRight className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      {/* ACTIVE PRACTICE — anchored board + self-scrolling guidance pane + pinned thumb actions on mobile */}
+      {isPracticeActive && (
+        <div className="flex min-h-0 flex-1 flex-col gap-2 md:grid md:grid-cols-[minmax(0,440px)_1fr] md:items-start md:gap-5 lg:grid-cols-[minmax(0,480px)_1fr]">
+          {/* Always-visible board */}
+          <div className="mx-auto w-full min-w-0 shrink-0 max-w-[min(100%,calc(100dvh-268px),440px)] md:max-w-[min(100%,calc(100dvh-210px),480px)]">
+            <ChessBoard
+              fen={displayFen}
+              orientation={exercise.orientation}
+              allowedColor={exercise.orientation}
+              interactive={
+                machineState === 'AWAITING_INPUT' &&
+                exercise.type !== 'compare_moves' &&
+                exercise.type !== 'choose_plan'
+              }
+              selectionMode={exercise.type === 'select_squares'}
+              selectedSquares={selectedSquares}
+              onToggleSquare={handleToggleSquare}
+              onMove={handleBoardMove}
+              lastMove={lastMove}
+              arrows={activeArrows}
+              highlights={activeHighlights}
+              theme={boardTheme}
+              showCoordinates={showCoordinates}
+              showLegalMoves={showLegalMoves}
+              animationsEnabled={animationsEnabled}
+            />
+          </div>
+
+          {/* Right column on desktop / middle guidance + bottom action bar on mobile */}
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 md:gap-3.5">
+            {/* Scrollable guidance area only if content exceeds remaining viewport height */}
+            <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain pr-0.5 md:overflow-visible md:space-y-3.5 md:pr-0">
+              <div className="flex items-baseline justify-between gap-2 md:block">
+                <div className="hidden text-xs text-[#D4AF37] md:block">
+                  {localizeNotationTextEs(exercise.stageLabel)} · Posición {exerciseIndex + 1} de{' '}
+                  {lesson.exercises.length}
+                </div>
+                <h3 className="truncate text-sm font-semibold text-[#E6EBF5] md:mt-0.5 md:text-lg">
+                  {localizeNotationTextEs(exercise.title)}
+                </h3>
+                <span className="shrink-0 text-[11px] text-[#D4AF37] md:hidden">
+                  {localizeNotationTextEs(exercise.stageLabel)}
+                </span>
+              </div>
+
+              {/* Compact MentorCard on phones, full card on tablet/desktop */}
+              <div className="md:hidden">
+                <MentorCard
+                  compact
+                  mentorId={lesson.mentorId}
+                  mood={mentorMood}
+                  message={localizeNotationTextEs(currentMessage)}
+                  principle={
+                    machineState === 'FEEDBACK_CORRECT' || machineState === 'FEEDBACK_ERROR'
+                      ? localizeNotationTextEs(exercise.principle)
+                      : undefined
+                  }
+                />
+              </div>
+              <div className="hidden md:block">
+                <MentorCard
+                  mentorId={lesson.mentorId}
+                  mood={mentorMood}
+                  message={localizeNotationTextEs(currentMessage)}
+                  principle={
+                    machineState === 'FEEDBACK_CORRECT' || machineState === 'FEEDBACK_ERROR'
+                      ? localizeNotationTextEs(exercise.principle)
+                      : undefined
+                  }
+                />
+              </div>
+
+              {/* Choice buttons */}
+              {(exercise.type === 'compare_moves' || exercise.type === 'choose_plan') &&
+                exercise.choices &&
+                machineState === 'AWAITING_INPUT' && (
+                  <div className="space-y-1.5 md:space-y-2.5">
+                    {exercise.choices.map((ch) => (
+                      <button
+                        key={ch.id}
+                        type="button"
+                        onClick={() => handleChoice(ch.id)}
+                        className="w-full rounded-xl border border-white/15 bg-[#1B2332] px-3 py-2 text-left transition hover:border-[#D4AF37] md:p-3.5"
+                      >
+                        <div className="text-xs font-semibold text-[#E6EBF5] md:text-sm">
+                          {localizeNotationTextEs(ch.label)}
+                        </div>
+                        <div className="mt-0.5 text-[11px] leading-snug text-[#98A4BA] md:text-xs">
+                          {localizeNotationTextEs(ch.description)}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+            </div>
+
+            {/* Pinned thumb-zone controls (always visible without scrolling!) */}
+            <div className="shrink-0 space-y-2 pt-1 md:pt-0">
+              {exercise.type === 'select_squares' && machineState === 'AWAITING_INPUT' && (
+                <button
+                  type="button"
+                  disabled={selectedSquares.length === 0}
+                  onClick={handleVerifySelection}
+                  className="min-h-[44px] w-full break-words rounded-xl bg-[#35C98A] px-4 py-2 text-xs font-semibold leading-snug text-[#10141D] transition hover:brightness-105 disabled:opacity-40 sm:text-sm"
+                >
+                  Comprobar ({selectedSquares.map((s) => s.toUpperCase()).join(', ') || 'ninguna'})
+                </button>
+              )}
+
+              <div className="flex gap-2">
+                {machineState === 'AWAITING_INPUT' && (
+                  <button
+                    type="button"
+                    onClick={handleNextHint}
+                    disabled={hintLevel >= 5}
+                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-[#7853BA]/50 bg-[#7853BA]/15 px-4 text-sm font-medium text-[#E6EBF5] transition hover:bg-[#7853BA]/25 disabled:opacity-40"
+                  >
+                    <Lightbulb className="h-4 w-4 shrink-0 text-[#D4AF37]" />
+                    <span>
+                      {hintLevel === 0
+                        ? 'Pedir pista (1/5)'
+                        : hintLevel < 5
+                          ? `Siguiente pista (${hintLevel}/5)`
+                          : 'Solución mostrada'}
+                    </span>
+                  </button>
+                )}
+
+                {machineState === 'FEEDBACK_ERROR' && (
+                  <div className="grid w-full grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={handleRetryPosition}
+                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#D4AF37] px-3 text-sm font-semibold text-[#10141D] hover:bg-[#E8C95F]"
+                    >
+                      <RotateCcw className="h-4 w-4 shrink-0" />
+                      <span>Reintentar</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleAdvance}
+                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-[#1B2332] px-3 text-sm font-medium text-[#E6EBF5] hover:border-white/30"
+                    >
+                      <span>Continuar</span>
+                      <ArrowRight className="h-4 w-4 shrink-0" />
+                    </button>
+                  </div>
+                )}
+
+                {machineState === 'FEEDBACK_CORRECT' && (
+                  <button
+                    type="button"
+                    onClick={handleAdvance}
+                    className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#35C98A] px-5 text-sm font-semibold text-[#10141D] hover:brightness-105"
+                  >
+                    <span>
+                      {exerciseIndex + 1 >= lesson.exercises.length
+                        ? 'Ver resumen'
+                        : 'Siguiente posición'}
+                    </span>
+                    <ArrowRight className="h-4 w-4 shrink-0" />
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SUMMARY */}
+      {machineState === 'SUMMARY' && (
+        <div className="mx-auto max-w-xl rounded-2xl border border-[#35C98A]/35 bg-[#1B2332] p-6">
+          <div className="flex items-center gap-3">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#35C98A]/15 text-[#35C98A]">
+              <Award className="h-6 w-6" />
+            </div>
+            <div>
+              <div className="text-xs text-[#35C98A]">Lección completada</div>
+              <h2 className="text-xl font-bold text-[#E6EBF5]">
+                {localizeNotationTextEs(lesson.title)}
+              </h2>
+            </div>
+          </div>
+
+          <div className="mt-5 grid min-w-0 grid-cols-3 gap-2 text-center sm:gap-3">
+            <div className="min-w-0 overflow-hidden rounded-xl bg-[#151B27] p-2.5 sm:p-3">
+              <div className="font-mono text-base font-bold tabular-nums text-[#D4AF37] sm:text-lg">
+                +{lesson.xpReward}
+              </div>
+              <div className="text-[11px] text-[#98A4BA] sm:text-xs">XP</div>
+            </div>
+            <div className="min-w-0 overflow-hidden rounded-xl bg-[#151B27] p-2.5 sm:p-3">
+              <div className="font-mono text-base font-bold tabular-nums text-[#35C98A] sm:text-lg">
+                {accuracyDisplay}%
+              </div>
+              <div className="text-[11px] text-[#98A4BA] sm:text-xs">Aciertos</div>
+            </div>
+            <div className="min-w-0 overflow-hidden rounded-xl bg-[#151B27] p-2.5 sm:p-3">
+              <div className="font-mono text-base font-bold tabular-nums text-[#B497EE] sm:text-lg">
+                +{lesson.crystalReward}
+              </div>
+              <div className="text-[11px] text-[#98A4BA] sm:text-xs">Cristales</div>
+            </div>
+          </div>
+
+          <div className="mt-5">
+            <h3 className="text-xs font-semibold text-[#D4AF37]">Lo que debes recordar</h3>
+            <ul className="mt-2 space-y-1.5 text-sm text-[#E6EBF5]/90">
+              {lesson.summaryTakeaways.map((t) => (
+                <li key={t} className="flex items-start gap-2">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#35C98A]" />
+                  <span>{localizeNotationTextEs(t)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <button
+            type="button"
+            onClick={onExit}
+            className="mt-6 min-h-[48px] w-full rounded-xl bg-[#D4AF37] px-5 text-sm font-semibold text-[#10141D] hover:bg-[#E8C95F]"
+          >
+            Volver al camino de aprendizaje
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};

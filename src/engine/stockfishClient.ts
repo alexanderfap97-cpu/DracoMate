@@ -1,0 +1,286 @@
+import type {EngineEvaluation, EngineStatus} from '../types/index.ts';
+
+interface SearchOptions {
+  fen: string;
+  depth?: number;
+  movetimeMs?: number;
+  multiPv?: number;
+  signal?: AbortSignal;
+  onInfo?: (ev: EngineEvaluation) => void;
+}
+
+/**
+ * Real Stockfish 19.0.2 WASM Web Worker client (UCI protocol).
+ * Never simulates engine evaluations or falls back silently to random moves.
+ */
+export class StockfishClient {
+  private worker: Worker | null = null;
+  private status: EngineStatus = {
+    state: 'idle',
+    engineName: null,
+    engineVersion: null,
+    errorMessage: null,
+  };
+  private listeners = new Set<(status: EngineStatus) => void>();
+  private readyPromise: Promise<void> | null = null;
+  private pendingSearch: {
+    resolve: (results: EngineEvaluation[]) => void;
+    reject: (err: Error) => void;
+    multiPvMap: Map<number, EngineEvaluation>;
+    onInfo?: (ev: EngineEvaluation) => void;
+    timer: ReturnType<typeof setTimeout>;
+  } | null = null;
+  private searchChain: Promise<unknown> = Promise.resolve();
+
+  subscribe(listener: (status: EngineStatus) => void): () => void {
+    this.listeners.add(listener);
+    listener({...this.status});
+    return () => this.listeners.delete(listener);
+  }
+
+  getStatus(): EngineStatus {
+    return {...this.status};
+  }
+
+  private setStatus(partial: Partial<EngineStatus>) {
+    this.status = {...this.status, ...partial};
+    const snapshot = {...this.status};
+    this.listeners.forEach((cb) => cb(snapshot));
+  }
+
+  async init(): Promise<void> {
+    if (this.status.state === 'ready' && this.worker) return;
+    if (this.readyPromise) return this.readyPromise;
+
+    this.setStatus({state: 'loading', errorMessage: null});
+
+    this.readyPromise = new Promise<void>((resolve, reject) => {
+      if (typeof Worker === 'undefined') {
+        const msg = 'Web Workers no disponibles en este navegador.';
+        this.setStatus({state: 'error', errorMessage: msg});
+        this.readyPromise = null;
+        reject(new Error(msg));
+        return;
+      }
+
+      try {
+        const worker = new Worker('/stockfish/stockfish-19-lite-single.js');
+        this.worker = worker;
+
+        let uciOk = false;
+        const timeout = setTimeout(() => {
+          const msg = 'Stockfish 19 tardó demasiado en responder al iniciar.';
+          this.terminateInternal();
+          this.setStatus({state: 'error', errorMessage: msg});
+          reject(new Error(msg));
+        }, 18000);
+
+        worker.onmessage = (event: MessageEvent) => {
+          const line = typeof event.data === 'string' ? event.data.trim() : '';
+          if (!line) return;
+
+          if (line.startsWith('id name ')) {
+            const name = line.slice(8).trim();
+            const verMatch = name.match(/(\d+(?:\.\d+)*)/);
+            this.setStatus({
+              engineName: name,
+              engineVersion: verMatch ? verMatch[1] : null,
+            });
+            return;
+          }
+
+          if (line === 'uciok') {
+            uciOk = true;
+            worker.postMessage('isready');
+            return;
+          }
+
+          if (line === 'readyok' && uciOk && this.status.state === 'loading') {
+            clearTimeout(timeout);
+            this.setStatus({state: 'ready', errorMessage: null});
+            resolve();
+            return;
+          }
+
+          this.handleEngineLine(line);
+        };
+
+        worker.onerror = (err) => {
+          clearTimeout(timeout);
+          const msg = `No se pudo iniciar Stockfish 19 (${err.message || 'error del worker'}).`;
+          this.terminateInternal();
+          this.setStatus({state: 'error', errorMessage: msg});
+          reject(new Error(msg));
+        };
+
+        worker.postMessage('uci');
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Error cargando Stockfish 19 WASM.';
+        this.terminateInternal();
+        this.setStatus({state: 'error', errorMessage: msg});
+        reject(new Error(msg));
+      }
+    });
+
+    return this.readyPromise;
+  }
+
+  private handleEngineLine(line: string) {
+    if (!this.pendingSearch) return;
+
+    if (line.startsWith('info ') && line.includes(' pv ')) {
+      const depthMatch = line.match(/\bdepth (\d+)/);
+      const multipvMatch = line.match(/\bmultipv (\d+)/);
+      const cpMatch = line.match(/\bscore cp (-?\d+)/);
+      const mateMatch = line.match(/\bscore mate (-?\d+)/);
+      const pvMatch = line.match(/\bpv (.+)$/);
+      if (!pvMatch) return;
+
+      const pv = pvMatch[1].trim().split(/\s+/);
+      const multipv = multipvMatch ? Number(multipvMatch[1]) : 1;
+      const ev: EngineEvaluation = {
+        depth: depthMatch ? Number(depthMatch[1]) : 0,
+        scoreCp: cpMatch ? Number(cpMatch[1]) : null,
+        mateIn: mateMatch ? Number(mateMatch[1]) : null,
+        bestMoveUci: pv[0] ?? '',
+        pv,
+        multipv,
+      };
+      this.pendingSearch.multiPvMap.set(multipv, ev);
+      if (multipv === 1 && this.pendingSearch.onInfo) {
+        this.pendingSearch.onInfo(ev);
+      }
+      return;
+    }
+
+    if (line.startsWith('bestmove ')) {
+      const parts = line.split(/\s+/);
+      const bestMove = parts[1];
+      const current = this.pendingSearch;
+      this.pendingSearch = null;
+      clearTimeout(current.timer);
+
+      const results = Array.from(current.multiPvMap.entries())
+        .sort((a, b) => a[0] - b[0])
+        .map((entry) => entry[1]);
+
+      if (bestMove && bestMove !== '(none)') {
+        if (results.length === 0) {
+          results.push({
+            depth: 1,
+            scoreCp: null,
+            mateIn: null,
+            bestMoveUci: bestMove,
+            pv: [bestMove],
+            multipv: 1,
+          });
+        } else if (results[0].bestMoveUci !== bestMove) {
+          const matching = results.find((r) => r.bestMoveUci === bestMove);
+          if (matching) {
+            const ordered = [matching, ...results.filter((r) => r !== matching)];
+            results.splice(0, results.length, ...ordered);
+          } else {
+            results[0] = {...results[0], bestMoveUci: bestMove};
+          }
+        }
+      }
+
+      if (this.status.state === 'thinking') {
+        this.setStatus({state: 'ready'});
+      }
+      current.resolve(results);
+    }
+  }
+
+  newGame() {
+    if (this.worker && this.status.state === 'ready') {
+      this.worker.postMessage('ucinewgame');
+    }
+  }
+
+  stop() {
+    if (this.worker && this.pendingSearch) {
+      this.worker.postMessage('stop');
+    }
+  }
+
+  async analyze(options: SearchOptions): Promise<EngineEvaluation[]> {
+    const task = async () => {
+      if (options.signal?.aborted) {
+        throw new Error('Análisis cancelado');
+      }
+      await this.init();
+      if (!this.worker) throw new Error('Stockfish 19 no está disponible.');
+
+      const multiPv = Math.max(1, Math.min(5, options.multiPv ?? 1));
+      const depth = options.depth ?? 10;
+      const movetimeMs = options.movetimeMs ?? 1500;
+
+      return new Promise<EngineEvaluation[]>((resolve, reject) => {
+        const timer = setTimeout(() => {
+          if (this.worker && this.pendingSearch) {
+            this.worker.postMessage('stop');
+          }
+        }, movetimeMs + 8000);
+
+        const onAbort = () => {
+          if (this.worker && this.pendingSearch) {
+            this.worker.postMessage('stop');
+          }
+        };
+        if (options.signal) {
+          options.signal.addEventListener('abort', onAbort, {once: true});
+        }
+
+        this.pendingSearch = {
+          resolve: (res) => {
+            options.signal?.removeEventListener('abort', onAbort);
+            resolve(res);
+          },
+          reject: (err) => {
+            options.signal?.removeEventListener('abort', onAbort);
+            reject(err);
+          },
+          multiPvMap: new Map(),
+          onInfo: options.onInfo,
+          timer,
+        };
+
+        this.setStatus({state: 'thinking'});
+        this.worker!.postMessage(`setoption name MultiPV value ${multiPv}`);
+        this.worker!.postMessage(`position fen ${options.fen}`);
+        this.worker!.postMessage(`go depth ${depth} movetime ${movetimeMs}`);
+      });
+    };
+
+    const next = this.searchChain.then(task, task);
+    this.searchChain = next.catch(() => {});
+    return next;
+  }
+
+  private terminateInternal() {
+    if (this.pendingSearch) {
+      clearTimeout(this.pendingSearch.timer);
+      this.pendingSearch.reject(new Error('Motor reiniciado'));
+      this.pendingSearch = null;
+    }
+    if (this.worker) {
+      this.worker.terminate();
+      this.worker = null;
+    }
+    this.readyPromise = null;
+  }
+
+  async restart(): Promise<void> {
+    this.terminateInternal();
+    this.setStatus({state: 'idle', errorMessage: null});
+    await this.init();
+  }
+
+  dispose() {
+    this.terminateInternal();
+    this.setStatus({state: 'idle'});
+  }
+}
+
+export const stockfishClient = new StockfishClient();

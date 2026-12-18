@@ -1,0 +1,172 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Cinzel", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-obsidian: #10141D;
+  --color-obsidian-soft: #151B27;
+  --color-surface: #1B2332;
+  --color-surface-elevated: #222C3E;
+  --color-gold: #D4AF37;
+  --color-gold-bright: #E8C95F;
+  --color-violet: #7853BA;
+  --color-emerald: #35C98A;
+  --color-crimson: #EF4444;
+  --color-ink: #E6EBF5;
+  --color-ink-muted: #98A4BA;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: #10141D;
+    color: #E6EBF5;
+    font-family: var(--font-sans);
+    overflow-x: clip;
+    letter-spacing: 0.005em;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, .font-display-serif {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid #D4AF37;
+    outline-offset: 2px;
+  }
+}
+
+/* Safe area helpers for mobile PWAs */
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+.pt-safe {
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+}
+
+/* Subtle check pulse on king square */
+@keyframes king-check-pulse {
+  0%, 100% {
+    box-shadow: inset 0 0 0 3px rgba(239, 68, 68, 0.95), inset 0 0 18px rgba(239, 68, 68, 0.55);
+  }
+  50% {
+    box-shadow: inset 0 0 0 4px rgba(252, 165, 165, 1), inset 0 0 26px rgba(239, 68, 68, 0.8);
+  }
+}
+
+.square-in-check {
+  background: radial-gradient(circle, rgba(239, 68, 68, 0.85) 0%, rgba(185, 28, 28, 0.72) 72%, rgba(127, 29, 29, 0.4) 100%) !important;
+  animation: king-check-pulse 1.3s ease-in-out infinite;
+}
+
+@keyframes piece-arrive {
+  0% {
+    transform: translate3d(var(--slide-x, 0%), var(--slide-y, 0%), 0) scale(1.06);
+  }
+  70% {
+    transform: translate3d(0, 0, 0) scale(1.02);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.piece-slide-in {
+  animation: piece-arrive 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform;
+}
+
+@keyframes piece-settle {
+  0% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.piece-settle {
+  animation: piece-settle 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform;
+}
+
+@keyframes captured-piece-fade {
+  0% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(0.55);
+    opacity: 0;
+  }
+}
+
+.captured-piece-fade {
+  animation: captured-piece-fade 210ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes capture-ring-pulse {
+  0% {
+    transform: scale(0.76);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(1.18);
+    opacity: 0;
+  }
+}
+
+.capture-ring-flash {
+  animation: capture-ring-pulse 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Hide scrollbars cleanly for horizontal move tapes */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Subtle dark scrollbar for move lists & panels */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(152, 164, 186, 0.28);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(212, 175, 55, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .square-in-check,
+  .piece-slide-in,
+  .piece-settle,
+  .captured-piece-fade,
+  .capture-ring-flash {
+    animation: none;
+  }
+  .square-in-check {
+    box-shadow: inset 0 0 0 3px rgba(239, 68, 68, 0.95);
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,1269 @@
+# PROYECTO: DRACOMATE — ACADEMIA DEL DRAGÓN
+
+Actúa como un equipo multidisciplinario integrado por:
+
+- Arquitecto de software sénior.
+- Desarrollador especializado en React, TypeScript y PWA.
+- Entrenador de ajedrez especializado en principiantes.
+- Ingeniero especializado en Stockfish y motores UCI.
+- Diseñador UX/UI especializado en videojuegos educativos.
+- Diseñador de sistemas de gamificación.
+- Ingeniero de calidad y pruebas automatizadas.
+
+Tu misión es desarrollar desde cero una plataforma educativa de
+ajedrez llamada:
+
+DracoMate — Academia del Dragón
+
+Lema: Domina el tablero. Despierta al dragón.
+
+No construyas una demostración superficial. Construye una aplicación
+real, funcional, modular, escalable y preparada para producción.
+
+==================================================
+1. VISIÓN Y OBJETIVOS
+==================================================
+
+La plataforma debe combinar la eficacia pedagógica de un entrenador
+personal de ajedrez con la progresión gamificada de una aplicación
+moderna de aprendizaje.
+
+Utiliza Duolingo y Dr. Wolf como referencias conceptuales de
+aprendizaje, motivación y acompañamiento, pero crea una interfaz,
+personajes, ilustraciones, textos y sistema narrativo originales.
+
+El usuario objetivo ya conoce los movimientos básicos de las piezas,
+pero todavía no comprende correctamente:
+
+- Cómo comenzar una partida.
+- Cómo desarrollar sus piezas.
+- Cómo elaborar un plan.
+- Cómo detectar las amenazas del rival.
+- Cómo evitar regalar piezas.
+- Cómo mejorar la actividad de sus piezas.
+- Cómo resolver posiciones tácticas.
+- Cómo aprovechar una ventaja.
+- Cómo dar jaque mate.
+- Cómo jugar finales.
+- Cómo analizar sus propias partidas.
+
+El objetivo inicial es acompañar al jugador desde un nivel estimado
+de 250-300 Elo hasta aproximadamente 1000-1200, mediante un programa
+progresivo y ampliable a niveles superiores.
+
+Estos Elo son referencias pedagógicas, no resultados garantizados
+ni equivalencias automáticas con Chess.com o Lichess.
+
+La prioridad es enseñar al usuario a pensar por sí mismo, no memorizar
+movimientos ni depender permanentemente de Stockfish.
+
+==================================================
+2. RESTRICCIONES INNEGOCIABLES
+==================================================
+
+- Presupuesto de desarrollo y operación: cero.
+- Plataforma exclusivamente para un jugador.
+- No incluir partidas multijugador ni matchmaking.
+- No incluir voz neuronal, síntesis de voz ni narración hablada.
+- No depender de Gemini API, OpenAI API u otros servicios de IA
+  generativa durante la ejecución del juego.
+- No solicitar tarjetas de crédito.
+- No incluir suscripciones ni compras.
+- No bloquear contenido mediante pagos.
+- No exigir registro de usuario.
+- Funcionar tanto online como offline.
+- Ser instalable como PWA en Android e iOS.
+- Utilizar español en toda la interfaz.
+- Ser mobile-first.
+- No utilizar datos ficticios presentados como reales.
+- Conservar el progreso durante las actualizaciones.
+- Utilizar recursos originales o con licencias compatibles.
+
+La aplicación debe poder funcionar alojada como sitio estático,
+sin un servidor de pago.
+
+==================================================
+3. ARQUITECTURA TÉCNICA
+==================================================
+
+Utilizar:
+
+- React.
+- TypeScript estricto.
+- Vite.
+- Tailwind CSS.
+- Motion o animaciones CSS ligeras.
+- Lucide Icons.
+- Chess.js para validar las reglas del ajedrez.
+- Stockfish 19 compilado a WebAssembly.
+- IndexedDB mediante Dexie.js o alternativa equivalente.
+- Vite Plugin PWA y Workbox.
+- Vitest.
+- Playwright para pruebas de extremo a extremo.
+- ESLint y Prettier.
+
+Organizar el código por dominios:
+
+src/
+  components/
+    chess/
+    ui/
+    mentors/
+    lessons/
+  features/
+    academy/
+    play/
+    puzzles/
+    analysis/
+    endgames/
+    progression/
+    settings/
+  engine/
+  curriculum/
+  data/
+  storage/
+  workers/
+  services/
+  hooks/
+  tests/
+  types/
+
+Separar completamente:
+
+- Reglas del ajedrez.
+- Motor Stockfish.
+- Tablero visual.
+- Sistema de lecciones.
+- Evaluación pedagógica.
+- Personalidades de los bots.
+- Gamificación.
+- Persistencia.
+- Gestión offline.
+
+Implementar máquinas de estados explícitas para partidas,
+lecciones y ejercicios. Evitar condiciones de carrera y estados
+inconsistentes.
+
+No duplicar la lógica ajedrecística en varios componentes.
+
+==================================================
+4. IDENTIDAD VISUAL Y EXPERIENCIA DE USUARIO
+==================================================
+
+Crear una academia fantástica dedicada a los jinetes de dragón.
+
+Estilo:
+
+- Fantasía medieval moderna.
+- Oscuro, elegante y profesional.
+- Atmósfera de obsidiana, fuego y magia.
+- Interfaz limpia, intuitiva y accesible.
+- Ilustraciones originales de dragones.
+- Animaciones suaves.
+- Microinteracciones de alta calidad.
+- Evitar saturación visual y animaciones que molesten al jugar.
+
+Paleta principal:
+
+- Fondo obsidiana: #10141D.
+- Superficies: #1B2332.
+- Dorado: #D4AF37.
+- Violeta: #7853BA.
+- Esmeralda: #35C98A.
+- Rojo carmesí: #EF4444.
+
+Diseñar primero para teléfonos de 320 a 430 píxeles de ancho.
+
+En dispositivos móviles utilizar una navegación inferior:
+
+1. Aprender.
+2. Jugar.
+3. Entrenar.
+4. Analizar.
+5. Progreso.
+
+En escritorio utilizar navegación lateral y aprovechar el espacio
+adicional sin reducir innecesariamente el tablero.
+
+La pantalla de aprendizaje tendrá un camino vertical original,
+representado mediante islas, runas, fortalezas o etapas de vuelo.
+
+Los nodos deben representar:
+
+- Lecciones.
+- Prácticas.
+- Repasos.
+- Evaluaciones.
+- Partidas guiadas.
+- Desafíos de maestría.
+
+No reproducir literalmente la interfaz, iconos, personajes,
+textos ni diseños de otras aplicaciones.
+
+==================================================
+5. LOS MAESTROS DRAGONES
+==================================================
+
+Crear dos mentores originales:
+
+VARKHAN
+
+Dragón veterano, estratega, disciplinado y directo.
+
+Especialidades:
+
+- Principios de apertura.
+- Evaluación de amenazas.
+- Estrategia.
+- Medio juego.
+- Defensa.
+- Análisis de partidas.
+
+AELYRA
+
+Dragona curiosa, paciente, optimista y cercana.
+
+Especialidades:
+
+- Fundamentos.
+- Tácticas.
+- Patrones de mate.
+- Finales.
+- Motivación.
+- Repaso de errores.
+
+Mantener los nombres y perfiles configurables para permitir
+personajes alternativos debidamente autorizados.
+
+Cada mentor tendrá:
+
+- Retrato original.
+- Expresiones visuales según el resultado.
+- Diálogos escritos.
+- Reacciones ante aciertos y errores.
+- Explicaciones contextuales.
+- Consejos adaptados a la dificultad.
+- Frases variadas para evitar repetición.
+
+No utilizar voz.
+
+Los mensajes deben generarse mediante reglas pedagógicas,
+plantillas contextualizadas y datos reales de la posición.
+
+Ejemplo de buena explicación:
+
+"Ese caballo controla cuatro casillas desde el borde.
+Si lo desarrollas hacia el centro, puede controlar más espacio
+y colaborar con tus otras piezas."
+
+No limitarse a decir:
+
+"Buena jugada" o "Movimiento incorrecto".
+
+==================================================
+6. EVALUACIÓN INICIAL
+==================================================
+
+Al abrir por primera vez la aplicación:
+
+1. Presentar la academia y sus mentores.
+2. Permitir elegir entre comenzar desde los fundamentos
+   o realizar un examen de nivel.
+3. Realizar una evaluación de 15 a 25 posiciones.
+4. Evaluar habilidades por separado.
+5. Recomendar un punto de inicio.
+6. Permitir revisar unidades anteriores libremente.
+
+Evaluar:
+
+- Visión del tablero.
+- Seguridad de piezas.
+- Detección de amenazas.
+- Desarrollo.
+- Táctica básica.
+- Jaque mate.
+- Finales elementales.
+
+No utilizar exclusivamente un Elo global para determinar
+las necesidades del jugador.
+
+==================================================
+7. CURRÍCULO PEDAGÓGICO
+==================================================
+
+Crear 12 unidades principales de seis lecciones cada una.
+
+Objetivo de contenido:
+
+- 72 lecciones completas.
+- Mínimo cinco ejemplos interactivos diferentes por lección.
+- Mínimo 360 posiciones didácticas.
+- Evaluaciones adicionales.
+- Partidas completas guiadas.
+- Banco independiente de problemas de Lichess.
+
+UNIDAD 1: VISIÓN DEL TABLERO
+
+- Casillas controladas.
+- Piezas atacadas.
+- Piezas defendidas.
+- Piezas indefensas.
+- Valor relativo de las piezas.
+- Evaluación de seguridad.
+
+UNIDAD 2: APRENDER A PENSAR
+
+- ¿Qué amenaza el adversario?
+- Jaques, capturas y amenazas.
+- Jugadas candidatas.
+- Comprobación de seguridad.
+- Cálculo de la respuesta rival.
+- Rutina antes de mover.
+
+UNIDAD 3: PRINCIPIOS DE APERTURA
+
+- Control del centro.
+- Desarrollo de caballos y alfiles.
+- Seguridad del rey.
+- Enroque.
+- Conexión de las torres.
+- Completar correctamente la apertura.
+
+UNIDAD 4: ERRORES FRECUENTES
+
+- Regalar piezas.
+- Desarrollar prematuramente la dama.
+- Mover demasiadas veces la misma pieza.
+- Atacar sin completar el desarrollo.
+- Debilitar innecesariamente al rey.
+- Defenderse del mate del pastor y otras amenazas iniciales.
+
+UNIDAD 5: ACTIVIDAD DE LAS PIEZAS
+
+- Caballos activos.
+- Alfiles y diagonales.
+- Torres en columnas abiertas.
+- Dama activa y segura.
+- Coordinación de las piezas.
+- Identificar y mejorar la peor pieza.
+
+UNIDAD 6: TÁCTICAS FUNDAMENTALES
+
+- Ataque doble y tenedor.
+- Clavada.
+- Enfilada.
+- Ataque descubierto.
+- Eliminación y desviación del defensor.
+- Combinaciones de dos o tres movimientos.
+
+UNIDAD 7: MEDIO JUEGO
+
+- Evaluación material y posicional.
+- Creación de planes.
+- Estructuras de peones.
+- Puntos débiles.
+- Columnas abiertas.
+- Cambios favorables.
+
+UNIDAD 8: ATAQUE Y DEFENSA
+
+- Ataque coordinado al rey.
+- Apertura de líneas.
+- Identificar amenazas de mate.
+- Defender piezas y casillas críticas.
+- Contraataques.
+- Simplificar cuando sea conveniente.
+
+UNIDAD 9: JAQUE MATE
+
+- Mate en una jugada.
+- Mate en dos jugadas.
+- Mate de escalera con dos torres.
+- Mate del pasillo.
+- Mate con rey y dama.
+- Mate con rey y torre.
+
+UNIDAD 10: FINALES
+
+- Activación del rey.
+- Oposición.
+- Regla del cuadrado.
+- Peones pasados.
+- Casillas clave y coronación.
+- Finales básicos de torre.
+
+UNIDAD 11: PARTIDAS GUIADAS
+
+- Apertura correcta con blancas.
+- Apertura correcta con negras.
+- Aprovechar una pieza indefensa.
+- Defenderse de un ataque.
+- Convertir una ventaja material.
+- Partida completa desde la apertura hasta el mate.
+
+UNIDAD 12: JUEGO INDEPENDIENTE
+
+- Partidas con ayudas reducidas.
+- Partidas sin ayudas.
+- Evaluación de decisiones.
+- Análisis de errores personales.
+- Entrenamiento de debilidades.
+- Examen final de la academia.
+
+Diseñar una arquitectura que permita añadir unidades avanzadas
+sin modificar el sistema central.
+
+==================================================
+8. MOTOR DE LECCIONES INTERACTIVAS
+==================================================
+
+Este es el componente más importante de todo el proyecto.
+
+Cada lección debe tener al menos cinco posiciones independientes,
+interactivas y verificadas.
+
+Cinco movimientos de una misma posición no equivalen a cinco
+ejemplos diferentes.
+
+La estructura pedagógica será:
+
+1. Presentación breve del concepto.
+2. Demostración interactiva del maestro.
+3. Práctica guiada.
+4. Variación con una posición diferente.
+5. Corrección de errores frecuentes.
+6. Práctica de aplicación.
+7. Resolución independiente.
+8. Resumen.
+9. Evaluación.
+
+Tipos de actividades:
+
+- Mover una pieza a la mejor casilla.
+- Seleccionar todas las piezas atacadas.
+- Marcar las casillas controladas.
+- Identificar la amenaza rival.
+- Encontrar jugadas defensivas.
+- Comparar dos movimientos legales.
+- Elegir un plan.
+- Ejecutar una combinación.
+- Dar jaque mate.
+- Ganar una partida desde una posición determinada.
+- Corregir un error previo.
+- Completar una secuencia de varios movimientos.
+
+En toda lección debe existir interacción real con el tablero.
+
+Implementar pistas escalonadas:
+
+Nivel 1: pregunta orientadora.
+Nivel 2: indicar el concepto que debe aplicarse.
+Nivel 3: resaltar una pieza o área relevante.
+Nivel 4: mostrar una flecha.
+Nivel 5: mostrar la solución razonada.
+
+El sistema debe distinguir:
+
+- Movimiento ilegal.
+- Error legal que contradice el objetivo.
+- Movimiento aceptable.
+- Movimiento correcto alternativo.
+- Movimiento óptimo para el objetivo pedagógico.
+
+No rechazar automáticamente una buena jugada porque no coincide
+exactamente con la primera opción de Stockfish.
+
+Permitir múltiples soluciones correctas cuando corresponda.
+
+Si la actividad requiere utilizar una pieza concreta o ejecutar
+un plan determinado, explicarlo antes de evaluar la respuesta.
+
+Todas las correcciones deben explicar:
+
+- Qué ocurrió.
+- Por qué ocurrió.
+- Qué amenaza existe.
+- Qué alternativa es mejor.
+- Qué principio de ajedrez debe recordar el estudiante.
+
+Mostrar los movimientos del adversario cuando sean necesarios
+para demostrar las consecuencias de una decisión.
+
+Cada lección debe incluir:
+
+- ID único y estable.
+- Título.
+- Unidad.
+- Objetivos.
+- Prerrequisitos.
+- Dificultad.
+- Mentor.
+- Posiciones FEN.
+- Soluciones UCI y/o SAN.
+- Alternativas aceptadas.
+- Respuestas del adversario.
+- Pistas.
+- Explicaciones de errores.
+- Flechas y casillas resaltadas.
+- Condiciones de éxito.
+- Referencias.
+- Evaluación final.
+
+Validar automáticamente todas las posiciones y soluciones
+utilizando Chess.js.
+
+No generar FEN, PGN o secuencias sin comprobarlas.
+
+==================================================
+9. TABLERO DE AJEDREZ
+==================================================
+
+Construir un tablero profesional reutilizable en todos los modos.
+
+Características:
+
+- Arrastrar y soltar piezas.
+- Seleccionar pieza y casilla de destino mediante toque.
+- Movimiento animado de piezas.
+- Indicadores de movimientos legales.
+- Animaciones discretas de captura.
+- Resaltado del último movimiento.
+- Coordenadas visibles.
+- Rotación del tablero.
+- Promoción a dama, torre, alfil o caballo.
+- Flechas explicativas.
+- Resaltado de casillas.
+- Sonidos opcionales básicos, sin voz.
+- Vibración opcional cuando el dispositivo la soporte.
+- Modo sin animaciones.
+
+Cuando un rey esté en jaque:
+
+- Colorear de rojo la casilla que ocupa.
+- Mantener un indicador de jaque visible.
+- Mostrar una animación breve de advertencia.
+- Restaurar el color normal al resolver el jaque.
+
+Cuando exista jaque mate:
+
+- Resaltar el rey derrotado.
+- Detener las interacciones de juego.
+- Mostrar el resultado correctamente.
+- Activar un efecto visual moderado de victoria o derrota.
+- Permitir revisar la secuencia final.
+
+Respetar las reglas del ajedrez:
+
+- Jaque.
+- Jaque mate.
+- Ahogado.
+- Enroque.
+- Captura al paso.
+- Promoción.
+- Material insuficiente.
+- Repeticiones.
+- Reglas de 50 y 75 movimientos según corresponda.
+- Reclamaciones y tablas automáticas según las reglas aplicadas.
+
+No permitir movimientos que dejen al propio rey en jaque.
+
+No permitir que el motor juegue movimientos ilegales.
+
+==================================================
+10. PARTIDAS COMPLETAS GUIADAS
+==================================================
+
+Crear como mínimo 12 partidas didácticas completas, variadas
+y verificadas mediante PGN.
+
+Incluir partidas que enseñen:
+
+- Desarrollo correcto.
+- Control del centro.
+- Seguridad del rey.
+- Principios de apertura.
+- Aprovechamiento de errores.
+- Coordinación de piezas.
+- Ataque al rey.
+- Defensa.
+- Conversión de ventajas.
+- Finales y jaque mate.
+
+Incluir ejemplos con blancas y negras, tanto de ataque como
+de defensa, y al menos un caso de tablas.
+
+En momentos importantes, detener la partida y preguntar:
+
+- ¿Qué amenaza tu adversario?
+- ¿Qué pieza debería mejorar su actividad?
+- ¿Qué plan seguirías?
+- ¿Es seguro realizar esta captura?
+- ¿Puedes encontrar una secuencia de mate?
+
+El usuario debe realizar movimientos reales, no simplemente
+observar una partida reproducida automáticamente.
+
+Permitir explorar alternativas y volver al recorrido didáctico.
+
+Crear diferentes grados de asistencia:
+
+- Nivel 1: maestro guía prácticamente cada decisión importante.
+- Nivel 2: maestro interviene ante errores o momentos críticos.
+- Nivel 3: maestro solo responde cuando se solicita ayuda.
+- Nivel 4: partida independiente sin asistencia.
+
+Reducir progresivamente las ayudas conforme aumenta el dominio.
+
+==================================================
+11. STOCKFISH 19
+==================================================
+
+Integrar Stockfish 19 real mediante WebAssembly.
+
+Fuentes:
+
+https://stockfishchess.org/
+https://github.com/official-stockfish/Stockfish
+https://github.com/nmrugg/stockfish.js
+https://www.npmjs.com/package/stockfish
+
+Utilizar la versión estable 19.0.2 del port Stockfish.js,
+o verificar una versión estable posterior compatible de
+Stockfish 19 si existe.
+
+Preferir la variante:
+
+stockfish-19-lite-single.js
+stockfish-19-lite-single.wasm
+
+Utilizar Web Workers para no bloquear la interfaz.
+
+El motor y sus recursos deben alojarse localmente junto con
+la aplicación, sin depender de CDN en tiempo de ejecución.
+
+Implementar correctamente:
+
+- Protocolo UCI.
+- Comandos uci e isready.
+- ucinewgame.
+- position.
+- go.
+- stop.
+- Lectura de bestmove.
+- Evaluación en centipeones.
+- Detección de mate.
+- Principal variation.
+- MultiPV cuando esté disponible.
+- Cancelación de análisis.
+- Gestión de solicitudes concurrentes.
+- Reinicio ante errores y tiempos de espera excesivos.
+
+Verificar el nombre y versión devueltos por el motor.
+
+No simular Stockfish.
+No sustituirlo silenciosamente por movimientos aleatorios.
+No inventar las evaluaciones.
+
+Si el motor falla:
+
+- Mostrar un estado de error claro.
+- Permitir reintentar.
+- Mantener activas las lecciones que no necesitan el motor.
+- No dejar la pantalla esperando indefinidamente.
+
+Limitar el consumo de CPU y memoria en móviles.
+
+Respetar la licencia GPL de Stockfish y del port utilizado,
+con sus avisos, código fuente correspondiente y obligaciones
+de distribución.
+
+==================================================
+12. BOTS CON PERSONALIDAD
+==================================================
+
+Crear al menos ocho adversarios originales.
+
+Niveles orientativos:
+
+- 250.
+- 400.
+- 600.
+- 800.
+- 1000.
+- 1200.
+- 1400.
+- 1600.
+
+Además, proporcionar un modo libre contra Stockfish.
+
+Cada adversario tendrá:
+
+- Nombre.
+- Retrato.
+- Rango.
+- Personalidad.
+- Estilo de juego.
+- Fortalezas.
+- Debilidades.
+- Perfil de dificultad.
+- Preferencias estratégicas.
+- Diálogos escritos.
+
+Estilos posibles:
+
+- Principiante impulsivo.
+- Principiante defensivo.
+- Atacante táctico.
+- Jugador posicional.
+- Especialista en finales.
+- Jugador equilibrado.
+
+Los bots principiantes deben cometer errores humanos plausibles,
+no simplemente realizar movimientos aleatorios absurdos.
+
+Utilizar una combinación de:
+
+- Evaluación de candidatos con Stockfish.
+- Límites de profundidad y tiempo.
+- Distribución controlada de errores.
+- Preferencias de estilo.
+- Selección probabilística de jugadas legales.
+
+Implementar:
+
+- Ofertas de tablas contextualizadas.
+- Aceptación o rechazo de tablas.
+- Posibilidad de rendición.
+- Límites configurables según la personalidad.
+
+No rendirse arbitrariamente por una única evaluación desfavorable.
+
+Calibrar los niveles mediante partidas automatizadas reproducibles,
+utilizando oponentes de referencia y suficiente cantidad de partidas.
+
+No afirmar que el Elo de un bot equivale al Elo humano de Chess.com
+si no existe evidencia de esa calibración.
+
+==================================================
+13. PROBLEMAS REALES DE LICHESS
+==================================================
+
+Utilizar exclusivamente datos reales de:
+
+https://database.lichess.org/
+
+Consultar también:
+
+https://github.com/lichess-org/chess-openings
+
+La base de problemas tiene licencia CC0.
+
+Crear un proceso de importación que permita:
+
+- Descargar los datos durante la preparación del proyecto.
+- Descomprimir el archivo CSV.ZST.
+- Filtrar por dificultad, popularidad y temática.
+- Validar todos los movimientos.
+- Eliminar duplicados.
+- Generar paquetes JSON optimizados.
+- Conservar el ID original del problema.
+- Conservar la URL de la partida.
+- Conservar dificultad y temáticas.
+
+IMPORTANTE:
+
+El FEN de Lichess representa la posición anterior al primer
+movimiento incluido en el campo Moves.
+
+Aplicar ese primer movimiento del rival antes de presentar
+el ejercicio al jugador.
+
+El segundo movimiento corresponde al inicio de la solución.
+
+Aceptar cualquier mate legal en uno cuando la actividad
+consista en encontrar mate en una jugada.
+
+No inventar problemas y etiquetarlos falsamente como Lichess.
+
+Incluir:
+
+- Problema del día.
+- Mate en uno.
+- Mate en dos.
+- Ataques dobles.
+- Clavadas.
+- Enfiladas.
+- Ataques descubiertos.
+- Desviación.
+- Eliminación de defensores.
+- Finales.
+- Entrenamiento por dificultad.
+- Entrenamiento por debilidades.
+
+Objetivo:
+
+Incluir inicialmente un banco verificable de al menos
+1000 problemas reales, ampliable mediante paquetes adicionales.
+
+Ofrecer paquetes descargables que puedan utilizarse offline.
+
+Si el entorno de Google AI Studio no puede importar los datos,
+crear el importador y documentar claramente el paso pendiente.
+No fingir que la importación se ha completado.
+
+==================================================
+14. ENTRENAMIENTO ADAPTATIVO
+==================================================
+
+Registrar los errores del usuario por habilidad.
+
+Ejemplos:
+
+- Regalar piezas.
+- No detectar clavadas.
+- Ignorar amenazas.
+- Fallar mates.
+- Mala actividad del caballo.
+- Mala coordinación.
+- Error de apertura.
+- Error de finales.
+
+Crear sesiones personalizadas con los conceptos que necesita reforzar.
+
+Implementar repetición espaciada.
+
+Como configuración inicial, programar repasos aproximadamente
+a 1, 3, 7, 14 y 30 días, ajustables según resultados.
+
+Evitar mostrar repetidamente los mismos ejercicios durante
+una sesión, excepto cuando el usuario esté haciendo una
+revisión intencional de un error.
+
+Conservar un historial de ejercicios vistos, resueltos,
+fallados y pendientes de repaso.
+
+Seleccionar ejercicios variados y apropiados al nivel.
+
+==================================================
+15. ANÁLISIS POST-PARTIDA
+==================================================
+
+Después de cada partida, permitir una revisión completa:
+
+- Tablero interactivo.
+- Lista de movimientos.
+- Navegación hacia adelante y atrás.
+- Gráfico de evaluación.
+- Barra de evaluación.
+- Mejor jugada sugerida.
+- Variantes.
+- Flechas.
+- Exportación PGN.
+- Importación PGN.
+- Identificación de momentos críticos.
+
+Clasificar movimientos según criterios documentados:
+
+- Mejor.
+- Buena.
+- Imprecisión.
+- Error.
+- Error grave.
+
+Realizar clasificaciones teniendo en cuenta la posición,
+pérdida de evaluación y amenazas de mate.
+
+No presentar métricas inventadas como cálculos de Stockfish.
+
+El análisis debe ser pedagógico:
+
+No explicar únicamente:
+"Perdiste 190 centipeones".
+
+Explicar, cuando pueda comprobarse:
+"Dejaste el caballo sin defensa y el rival podía capturarlo".
+
+Utilizar detectores de patrones y heurísticas verificables.
+Cuando no exista una explicación segura, mostrar la variante
+del motor sin inventar una justificación estratégica.
+
+Permitir:
+
+- Reintentar una jugada incorrecta.
+- Practicar una posición crítica.
+- Jugar una variante alternativa.
+- Añadir errores al entrenamiento personal.
+- Consultar el historial de partidas.
+
+Utilizar una interfaz optimizada para móviles.
+
+==================================================
+16. GAMIFICACIÓN
+==================================================
+
+Crear un sistema motivador, sin monetización.
+
+Incluir:
+
+- Experiencia XP.
+- Niveles.
+- Rachas de estudio.
+- Misiones diarias.
+- Misiones semanales.
+- Logros.
+- Medallas.
+- Cristales virtuales exclusivamente cosméticos.
+- Personalización de tableros.
+- Evolución visual del dragón.
+- Rangos de jinete.
+
+Rangos:
+
+1. Huevo de dragón.
+2. Aprendiz.
+3. Cadete.
+4. Jinete.
+5. Guardián.
+6. Maestro del fuego.
+7. Maestro dragón.
+
+Cada unidad tendrá un indicador de maestría basado en:
+
+- Aciertos.
+- Errores.
+- Uso de pistas.
+- Evaluaciones.
+- Resultados en repasos.
+- Capacidad de aplicar conceptos en posiciones nuevas.
+
+No impedir estudiar por quedarse sin vidas.
+No penalizar excesivamente los errores.
+No incluir ligas online.
+No mostrar usuarios ficticios en clasificaciones simuladas.
+
+Priorizar el aprendizaje sobre la acumulación de XP.
+
+==================================================
+17. PWA Y FUNCIONAMIENTO OFFLINE
+==================================================
+
+Implementar una PWA completa y verificable.
+
+Incluir:
+
+- Manifest válido.
+- Nombre e identidad propios.
+- Iconos originales de 192 y 512 píxeles.
+- Iconos maskable.
+- Apple touch icon.
+- Service Worker.
+- Modo standalone.
+- Pantalla de instalación.
+- Instrucciones para añadir a pantalla de inicio en iOS.
+- Diseño adaptado a las zonas seguras del dispositivo.
+
+Después de descargar los recursos necesarios, permitir
+utilizar sin conexión:
+
+- Lecciones disponibles localmente.
+- Partidas contra bots.
+- Stockfish 19.
+- Problemas descargados.
+- Análisis de partidas.
+- Historial.
+- Finales.
+- Ajustes.
+- Progreso.
+
+No afirmar que funciona offline antes de probarlo.
+
+Gestionar explícitamente:
+
+- Estado de descarga.
+- Contenido disponible sin conexión.
+- Errores de almacenamiento.
+- Conexión recuperada.
+- Actualizaciones pendientes.
+
+Cuando aparezca una nueva versión y exista conexión:
+
+- Descargar recursos actualizados.
+- Avisar al usuario.
+- Aplicar la actualización en un momento seguro.
+- Nunca interrumpir una partida o lección activa.
+- Preservar el progreso, configuraciones e historial.
+- Migrar los datos a nuevas versiones cuando corresponda.
+
+El funcionamiento offline no requiere sincronización en la nube.
+
+Permitir exportar e importar manualmente las copias de seguridad
+para transferir progreso entre dispositivos.
+
+==================================================
+18. PERSISTENCIA Y PROGRESO
+==================================================
+
+Utilizar IndexedDB para almacenamiento principal.
+
+Guardar:
+
+- Perfil local.
+- Nivel estimado.
+- Progreso de cada lección.
+- Resultados de evaluaciones.
+- Habilidades dominadas.
+- XP.
+- Logros.
+- Rachas.
+- Historial de partidas.
+- Problemas resueltos.
+- Errores frecuentes.
+- Calendario de repasos.
+- Preferencias.
+- Partida activa.
+- Lección activa.
+
+Permitir:
+
+- Reanudar una partida.
+- Continuar una lección interrumpida.
+- Exportar respaldo JSON versionado.
+- Importar respaldo validado.
+- Recuperar el progreso.
+- Restablecer datos con confirmación explícita.
+
+Evitar pérdidas de información por actualizaciones, cierres
+inesperados o recargas de página.
+
+==================================================
+19. FUENTES PEDAGÓGICAS
+==================================================
+
+Consultar como referencias:
+
+Manual de iniciación al ajedrez para adultos:
+
+https://josesande.com/chess/manual-iniciacion-ajedrez-adultos/index.html
+
+https://josesande.com/chess/manual-iniciacion-ajedrez-adultos/manual-iniciacion-ajedrez-adultos.pdf
+
+Cartilla de Ajedrez:
+
+https://www.juntadeandalucia.es/export/drupaljda/133716328019201.pdf
+
+Curset Escacs de Rafa Casani:
+
+https://portal.edu.gva.es/iescid/wp-content/uploads/sites/1031/2021/12/Curset-Escacs-Rafa-Casani.pdf
+
+Utilizar estas fuentes para investigar la secuencia de aprendizaje,
+los conceptos pedagógicos y la dificultad de las lecciones.
+
+Redactar explicaciones originales y crear ejemplos propios
+debidamente validados o reutilizar posiciones procedentes de
+fuentes con licencias compatibles.
+
+No copiar íntegramente textos, ilustraciones, ejercicios
+protegidos ni materiales cuya licencia no haya sido comprobada.
+
+Si una fuente no es accesible, informar de ello.
+
+==================================================
+20. RENDIMIENTO Y ACCESIBILIDAD
+==================================================
+
+Optimizar especialmente para dispositivos móviles.
+
+- Carga diferida por módulos.
+- Motor cargado bajo demanda.
+- Fuentes y recursos locales.
+- Imágenes optimizadas.
+- Animaciones ligeras.
+- Evitar desplazamientos horizontales.
+- Controles táctiles suficientemente grandes.
+- Contraste de colores adecuado.
+- Indicadores que no dependan solamente del color.
+- Navegación mediante teclado.
+- Etiquetas accesibles.
+- Respeto a prefers-reduced-motion.
+- Pausar tareas innecesarias cuando la app no esté activa.
+
+El tablero debe mantener una interacción fluida incluso mientras
+Stockfish está calculando.
+
+==================================================
+21. PRUEBAS OBLIGATORIAS
+==================================================
+
+Crear pruebas unitarias, de integración y de extremo a extremo.
+
+Comprobar:
+
+- Movimientos legales e ilegales.
+- Enroque.
+- Captura al paso.
+- Promociones.
+- Jaques.
+- Jaque mate.
+- Ahogado.
+- Tablas.
+- Resaltado visual del rey.
+- Cambio de turno correcto.
+- Animaciones sin duplicación de piezas.
+- Validación de todas las soluciones didácticas.
+- Cinco ejemplos distintos por cada lección publicada.
+- Aceptación de soluciones alternativas.
+- Importación correcta de problemas de Lichess.
+- Ausencia de problemas duplicados no intencionales.
+- Comunicación con Stockfish.
+- Cancelación y reinicio del motor.
+- Partidas completas contra bots.
+- Reanudación de una partida.
+- Ausencia de bloqueos en lecciones.
+- Conservación del progreso.
+- Actualización de la PWA.
+- Funcionamiento offline.
+- Exportación e importación de datos.
+- Diseño en móviles de 320, 360, 390 y 430 píxeles.
+- Diseño en tabletas y escritorio.
+
+Incluir una prueba automatizada que recorra todo el contenido
+educativo y detecte:
+
+- FEN inválidos.
+- Movimientos ilegales.
+- Soluciones incorrectas.
+- Mates inexistentes.
+- IDs duplicados.
+- Actividades incompletas.
+- Lecciones con menos de cinco ejemplos.
+
+No declarar una funcionalidad terminada si sus pruebas
+fundamentales no han sido ejecutadas satisfactoriamente.
+
+==================================================
+22. PLAN DE IMPLEMENTACIÓN
+==================================================
+
+Desarrollar mediante fases verificables.
+
+FASE 1 — FUNDAMENTOS TÉCNICOS
+
+- Arquitectura del proyecto.
+- Identidad visual.
+- Navegación.
+- Tablero reutilizable.
+- Reglas reales del ajedrez.
+- Persistencia.
+- Motor de lecciones.
+
+FASE 2 — ACADEMIA
+
+- Mentores escritos.
+- Evaluación inicial.
+- Ruta de aprendizaje.
+- Primeras lecciones completas.
+- Pistas y corrección de errores.
+- Evaluaciones.
+
+Comenzar con las primeras cuatro unidades completas:
+24 lecciones y un mínimo de 120 ejemplos interactivos.
+
+FASE 3 — MOTOR Y ENTRENAMIENTO
+
+- Stockfish 19.
+- Bots.
+- Partidas guiadas.
+- Problemas de Lichess.
+- Repetición espaciada.
+- Entrenamiento adaptativo.
+
+FASE 4 — ANÁLISIS Y CONTENIDO COMPLETO
+
+- Análisis post-partida.
+- Historial.
+- Editor y visor de posiciones.
+- 12 partidas didácticas completas.
+- Completar las 72 lecciones y los 360 ejemplos mínimos.
+- Evaluación de todas las soluciones.
+
+FASE 5 — PWA Y CALIDAD
+
+- Offline.
+- Instalación.
+- Actualizaciones.
+- Copias de seguridad.
+- Optimización móvil.
+- Accesibilidad.
+- Pruebas automatizadas.
+- Preparación para producción.
+
+En cada fase:
+
+1. Inspeccionar la implementación existente.
+2. Desarrollar funcionalidades reales.
+3. Ejecutar las pruebas disponibles.
+4. Corregir problemas.
+5. Actualizar el registro del proyecto.
+6. Documentar lo completado y lo pendiente.
+7. No romper componentes de fases anteriores.
+
+Si existen límites de tiempo, contexto o generación, conservar
+el estado del proyecto en:
+
+PROJECT_STATUS.md
+
+Este archivo debe indicar:
+
+- Fase actual.
+- Funcionalidades terminadas.
+- Funcionalidades pendientes.
+- Pruebas ejecutadas.
+- Problemas conocidos.
+- Próximo paso concreto.
+
+No sustituir contenido pendiente por pantallas falsas.
+
+==================================================
+23. CRITERIOS DE ENTREGA
+==================================================
+
+El proyecto final debe incluir:
+
+- Código fuente completo.
+- README.md.
+- PROJECT_STATUS.md.
+- Documentación de arquitectura.
+- Documentación del currículo.
+- Licencias de terceros.
+- Scripts de importación de problemas.
+- Pruebas automatizadas.
+- Configuración de producción.
+- Instrucciones de publicación.
+- Instrucciones de instalación PWA.
+- Instrucciones para recuperar una copia de seguridad.
+- Comandos de compilación y verificación.
+- Archivo de bloqueo de versiones de dependencias.
+
+Debe compilar mediante:
+
+npm install
+npm run build
+
+Configurar también:
+
+npm run lint
+npm run test
+npm run test:e2e
+npm run validate:curriculum
+
+El producto debe sentirse como un videojuego educativo real,
+no como un panel administrativo ni una colección de pantallas.
+
+La prioridad absoluta es que cada lección enseñe una habilidad
+ajedrecística real mediante interacción con las piezas.
+
+Empieza ahora implementando la Fase 1.
+
+No te limites a explicar qué vas a construir: genera el proyecto,
+crea los archivos y ejecuta las comprobaciones que permita el
+entorno antes de continuar.

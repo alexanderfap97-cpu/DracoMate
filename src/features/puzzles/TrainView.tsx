@@ -1,0 +1,423 @@
+import React, {useMemo, useState} from 'react';
+import {
+  ArrowRight,
+  CalendarClock,
+  CheckCircle2,
+  Lightbulb,
+  RotateCcw,
+  Target,
+} from 'lucide-react';
+import {ChessBoard} from '../../components/chess/ChessBoard.tsx';
+import {MentorCard} from '../../components/mentors/MentorCard.tsx';
+import {ACADEMY_PUZZLES} from '../../data/puzzles.ts';
+import {playSound, triggerHaptic} from '../../services/audio.ts';
+import {
+  isMoveMateInOne,
+  localizeNotationTextEs,
+  tryPlayMove,
+} from '../../services/chessRules.ts';
+import {getDueReviews} from '../../services/spacedRepetition.ts';
+import {
+  SKILL_LABELS,
+  type AcademyPuzzle,
+  type BoardThemeDefinition,
+  type ReviewItemRecord,
+  type SkillKey,
+  type SkillProgress,
+} from '../../types/index.ts';
+
+interface TrainViewProps {
+  boardTheme: BoardThemeDefinition;
+  showCoordinates: boolean;
+  showLegalMoves: boolean;
+  animationsEnabled: boolean;
+  soundEnabled: boolean;
+  hapticsEnabled: boolean;
+  solvedPuzzleIds: string[];
+  reviewQueue: ReviewItemRecord[];
+  skillStats: SkillProgress[];
+  externalPuzzles: AcademyPuzzle[];
+  onSolvePuzzle: (puzzle: AcademyPuzzle, wasCorrect: boolean) => void;
+  onCompleteReview: (item: ReviewItemRecord, succeeded: boolean) => void;
+}
+
+type ThemeFilter = 'todos' | 'mate' | 'tactica' | 'defensa' | 'final';
+
+function skillToFilter(skill: SkillKey): ThemeFilter {
+  if (skill === 'checkmate') return 'mate';
+  if (skill === 'tactics' || skill === 'vision') return 'tactica';
+  if (skill === 'threats' || skill === 'development' || skill === 'safety') return 'defensa';
+  if (skill === 'endgames') return 'final';
+  return 'todos';
+}
+
+export const TrainView: React.FC<TrainViewProps> = ({
+  boardTheme,
+  showCoordinates,
+  showLegalMoves,
+  animationsEnabled,
+  soundEnabled,
+  hapticsEnabled,
+  solvedPuzzleIds,
+  reviewQueue,
+  skillStats,
+  externalPuzzles,
+  onSolvePuzzle,
+  onCompleteReview,
+}) => {
+  const [filter, setFilter] = useState<ThemeFilter>('todos');
+  const [puzzleIdx, setPuzzleIdx] = useState(0);
+  const [mode, setMode] = useState<'puzzles' | 'reviews'>('puzzles');
+  const [reviewIdx, setReviewIdx] = useState(0);
+  const [showHint, setShowHint] = useState(false);
+  const [feedback, setFeedback] = useState<{ok: boolean; text: string} | null>(null);
+  const [lastMove, setLastMove] = useState<{from: string; to: string} | null>(null);
+  const [displayFenOverride, setDisplayFenOverride] = useState<string | null>(null);
+
+  const allPuzzles = useMemo(() => {
+    if (externalPuzzles.length === 0) return ACADEMY_PUZZLES;
+    const seen = new Set(ACADEMY_PUZZLES.map((p) => p.id));
+    return [...ACADEMY_PUZZLES, ...externalPuzzles.filter((p) => !seen.has(p.id))];
+  }, [externalPuzzles]);
+
+  const dueReviews = useMemo(() => getDueReviews(reviewQueue), [reviewQueue]);
+
+  const filteredPuzzles = useMemo(() => {
+    if (filter === 'todos') return allPuzzles;
+    if (filter === 'mate') return allPuzzles.filter((p) => p.skill === 'checkmate');
+    if (filter === 'tactica')
+      return allPuzzles.filter((p) => p.skill === 'tactics' || p.skill === 'vision');
+    if (filter === 'defensa')
+      return allPuzzles.filter(
+        (p) => p.skill === 'threats' || p.skill === 'development' || p.skill === 'safety',
+      );
+    return allPuzzles.filter((p) => p.skill === 'endgames');
+  }, [allPuzzles, filter]);
+
+  const currentPuzzle = filteredPuzzles[puzzleIdx % Math.max(1, filteredPuzzles.length)];
+  const currentReview = dueReviews[reviewIdx % Math.max(1, dueReviews.length)];
+
+  const weakestSkill = useMemo(
+    () =>
+      [...skillStats]
+        .filter((s) => s.attempts > 0)
+        .sort((a, b) => a.masteryScore - b.masteryScore)[0] ?? null,
+    [skillStats],
+  );
+
+  const activeFen = useMemo(() => {
+    if (displayFenOverride) return displayFenOverride;
+    if (mode === 'reviews' && currentReview) return currentReview.fen;
+    if (!currentPuzzle) return '8/8/8/8/8/8/8/8 w - - 0 1';
+    if (currentPuzzle.setupMoveUci) {
+      const setup = tryPlayMove(currentPuzzle.fen, currentPuzzle.setupMoveUci);
+      if (setup) return setup.nextFen;
+    }
+    return currentPuzzle.fen;
+  }, [displayFenOverride, mode, currentPuzzle, currentReview]);
+
+  const orientation = activeFen.split(' ')[1] === 'b' ? 'b' : 'w';
+
+  const resetPositionState = () => {
+    setShowHint(false);
+    setFeedback(null);
+    setLastMove(null);
+    setDisplayFenOverride(null);
+  };
+
+  const handleMove = (move: {from: string; to: string; promotion?: string}) => {
+    if (feedback) return;
+    const played = tryPlayMove(activeFen, move);
+    if (!played) return;
+    setDisplayFenOverride(played.nextFen);
+    setLastMove({from: move.from, to: move.to});
+
+    if (mode === 'reviews' && currentReview) {
+      const ok =
+        played.uci === currentReview.solutionUci.toLowerCase() ||
+        isMoveMateInOne(currentReview.fen, played.uci);
+      setFeedback({
+        ok,
+        text: ok
+          ? `¡Excelente repaso! ${currentReview.explanation}`
+          : `Vuelve a intentarlo pronto. ${currentReview.explanation}`,
+      });
+      playSound(ok ? 'success' : 'error', soundEnabled);
+      triggerHaptic(ok ? 20 : [30, 30], hapticsEnabled);
+      onCompleteReview(currentReview, ok);
+      return;
+    }
+
+    if (!currentPuzzle) return;
+    const expected = currentPuzzle.solutionMovesUci[0]?.toLowerCase();
+    const ok =
+      played.uci === expected ||
+      (Boolean(currentPuzzle.acceptAnyMateInOne) && isMoveMateInOne(activeFen, played.uci));
+
+    setFeedback({
+      ok,
+      text: ok
+        ? currentPuzzle.explanation
+        : `No es la continuación exacta. ${currentPuzzle.explanation}`,
+    });
+    playSound(ok ? 'success' : 'error', soundEnabled);
+    triggerHaptic(ok ? 20 : [30, 30], hapticsEnabled);
+    onSolvePuzzle(currentPuzzle, ok);
+  };
+
+  const handleNext = () => {
+    if (mode === 'puzzles') setPuzzleIdx((i) => i + 1);
+    else setReviewIdx((i) => i + 1);
+    resetPositionState();
+  };
+
+  const turnText = orientation === 'w' ? 'Juegan blancas' : 'Juegan negras';
+
+  return (
+    <div className="mx-auto w-full min-w-0 max-w-5xl space-y-2.5 overflow-x-clip px-3 py-2.5 sm:space-y-4 sm:px-6 lg:py-6">
+      {/* Compact Header + Mode Switcher */}
+      <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div className="hidden sm:block">
+          <h1 className="font-display-serif text-2xl font-bold text-[#E6EBF5]">Entrenar</h1>
+          <p className="mt-1 text-sm text-[#98A4BA]">
+            Táctica, mate y repasos espaciados.
+          </p>
+        </div>
+
+        <div className="grid w-full grid-cols-2 gap-1 rounded-xl bg-[#1B2332] p-1 sm:inline-flex sm:w-auto sm:items-center">
+          <button
+            type="button"
+            onClick={() => {
+              setMode('puzzles');
+              resetPositionState();
+            }}
+            className={`min-h-[38px] min-w-0 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold tabular-nums transition sm:px-3.5 ${
+              mode === 'puzzles' ? 'bg-[#D4AF37] text-[#10141D]' : 'text-[#98A4BA] hover:text-white'
+            }`}
+          >
+            Problemas ({solvedPuzzleIds.length}/{allPuzzles.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMode('reviews');
+              resetPositionState();
+            }}
+            className={`min-h-[38px] min-w-0 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold tabular-nums transition sm:px-3.5 ${
+              mode === 'reviews' ? 'bg-[#D4AF37] text-[#10141D]' : 'text-[#98A4BA] hover:text-white'
+            }`}
+          >
+            Repasos ({dueReviews.length})
+          </button>
+        </div>
+      </div>
+
+      {/* Single-row Filter Strip + actionable Weakness Shortcut */}
+      {mode === 'puzzles' && (
+        <div className="-mx-3 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-3 pb-0.5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
+          {([
+            ['todos', 'Todos'],
+            ['mate', 'Mate'],
+            ['tactica', 'Táctica'],
+            ['defensa', 'Defensa'],
+            ['final', 'Finales'],
+          ] as const).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => {
+                setFilter(key);
+                setPuzzleIdx(0);
+                resetPositionState();
+              }}
+              className={`min-h-[34px] shrink-0 whitespace-nowrap rounded-lg border px-3 text-xs font-medium transition ${
+                filter === key
+                  ? 'border-[#D4AF37] bg-[#D4AF37]/15 text-[#E6EBF5]'
+                  : 'border-white/10 bg-[#1B2332] text-[#98A4BA] hover:text-white'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+          {weakestSkill && (
+            <button
+              type="button"
+              onClick={() => {
+                const target = skillToFilter(weakestSkill.skill);
+                setFilter(target);
+                setPuzzleIdx(0);
+                resetPositionState();
+              }}
+              className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#7853BA]/40 bg-[#7853BA]/12 px-3 text-xs font-medium text-[#E6EBF5] transition hover:border-[#7853BA]"
+            >
+              <Target className="h-3.5 w-3.5 shrink-0 text-[#B497EE]" />
+              <span>
+                Reforzar: {SKILL_LABELS[weakestSkill.skill]} ({weakestSkill.masteryScore}%)
+              </span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {mode === 'reviews' && dueReviews.length === 0 ? (
+        <div className="rounded-2xl border border-[#35C98A]/30 bg-[#1B2332] p-8 text-center">
+          <CalendarClock className="mx-auto h-10 w-10 text-[#35C98A]" />
+          <h2 className="mt-3 text-lg font-semibold text-[#E6EBF5]">Todo al día</h2>
+          <p className="mt-1 text-sm text-[#98A4BA]">
+            No tienes repasos vencidos hoy. Tus errores de lecciones y problemas aparecen aquí.
+          </p>
+        </div>
+      ) : (
+        <div className="grid min-w-0 grid-cols-1 gap-2.5 sm:gap-5 md:grid-cols-[minmax(0,440px)_1fr] md:items-start lg:grid-cols-[minmax(0,480px)_1fr]">
+          {/* Mobile 1-line turn/status bar above the board */}
+          <div className="flex min-w-0 items-center justify-between gap-2 px-0.5 text-xs md:hidden">
+            <span className="truncate font-semibold text-[#E6EBF5]">
+              {mode === 'puzzles' && currentPuzzle
+                ? localizeNotationTextEs(currentPuzzle.title)
+                : currentReview
+                  ? SKILL_LABELS[currentReview.skill]
+                  : ''}
+            </span>
+            <span className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] tabular-nums text-[#D4AF37]">
+              {mode === 'puzzles' && currentPuzzle && solvedPuzzleIds.includes(currentPuzzle.id) && (
+                <CheckCircle2 className="h-3.5 w-3.5 text-[#35C98A]" />
+              )}
+              {mode === 'puzzles' && currentPuzzle
+                ? `${SKILL_LABELS[currentPuzzle.skill]} · ~${currentPuzzle.rating}`
+                : turnText}
+            </span>
+          </div>
+
+          {/* Board sized so board + controls fit inside 100dvh on phones without scrolling */}
+          <div className="mx-auto w-full min-w-0 max-w-[min(100%,calc(100dvh-285px),480px)] md:max-w-[min(100%,calc(100dvh-220px),480px)]">
+            <ChessBoard
+              fen={activeFen}
+              orientation={orientation}
+              allowedColor={orientation}
+              interactive={!feedback}
+              onMove={handleMove}
+              lastMove={lastMove}
+              theme={boardTheme}
+              showCoordinates={showCoordinates}
+              showLegalMoves={showLegalMoves}
+              animationsEnabled={animationsEnabled}
+            />
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-2.5 sm:gap-3.5">
+            {/* Desktop metadata & title */}
+            {mode === 'puzzles' && currentPuzzle && (
+              <div className="hidden md:block">
+                <div className="flex flex-wrap items-center gap-x-2 text-xs text-[#98A4BA]">
+                  <span className="text-[#D4AF37]">{SKILL_LABELS[currentPuzzle.skill]}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono tabular-nums">~{currentPuzzle.rating}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{currentPuzzle.source === 'lichess' ? 'Lichess CC0' : 'Academia'}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    {solvedPuzzleIds.includes(currentPuzzle.id) ? (
+                      <span className="inline-flex items-center gap-1 text-[#35C98A]">
+                        <CheckCircle2 className="h-3.5 w-3.5" /> Resuelto
+                      </span>
+                    ) : (
+                      'Pendiente'
+                    )}
+                  </span>
+                </div>
+                <h2 className="mt-1 text-xl font-bold text-[#E6EBF5]">
+                  {localizeNotationTextEs(currentPuzzle.title)}
+                </h2>
+              </div>
+            )}
+
+            {mode === 'reviews' && currentReview && (
+              <div className="hidden md:block">
+                <div className="text-xs text-[#D4AF37]">
+                  Repaso espaciado · Intervalo: {currentReview.intervalDays} días
+                </div>
+                <h2 className="mt-1 text-xl font-bold text-[#E6EBF5]">
+                  {SKILL_LABELS[currentReview.skill]}
+                </h2>
+              </div>
+            )}
+
+            {/* Mobile compact prompt / feedback strip (zero scroll) */}
+            <div
+              className={`rounded-xl border px-3 py-2 text-xs leading-snug md:hidden ${
+                feedback
+                  ? feedback.ok
+                    ? 'border-[#35C98A]/40 bg-[#35C98A]/10 text-[#E6EBF5]'
+                    : 'border-[#EF4444]/40 bg-[#EF4444]/10 text-[#E6EBF5]'
+                  : 'border-white/10 bg-[#1B2332] text-[#E6EBF5]/90'
+              }`}
+            >
+              {localizeNotationTextEs(
+                feedback
+                  ? feedback.text
+                  : showHint && mode === 'puzzles' && currentPuzzle
+                    ? `Pista: ${currentPuzzle.hint}`
+                    : mode === 'reviews' && currentReview
+                      ? currentReview.prompt
+                      : `${turnText} · Encuentra la mejor jugada.`,
+              )}
+            </div>
+
+            {/* Rich MentorCard on tablet/desktop */}
+            <div className="hidden md:block">
+              <MentorCard
+                mentorId="aelyra"
+                mood={feedback ? (feedback.ok ? 'happy' : 'warning') : 'thinking'}
+                message={localizeNotationTextEs(
+                  feedback
+                    ? feedback.text
+                    : showHint && mode === 'puzzles' && currentPuzzle
+                      ? `Pista: ${currentPuzzle.hint}`
+                      : mode === 'reviews' && currentReview
+                        ? currentReview.prompt
+                        : `${turnText}. Encuentra la mejor jugada táctica en el tablero.`,
+                )}
+              />
+            </div>
+
+            {/* Primary Action Row */}
+            <div className="flex gap-2">
+              {!feedback && mode === 'puzzles' && (
+                <button
+                  type="button"
+                  onClick={() => setShowHint(true)}
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-[#7853BA]/50 bg-[#7853BA]/15 px-4 text-sm font-medium text-[#E6EBF5]"
+                >
+                  <Lightbulb className="h-4 w-4 shrink-0 text-[#D4AF37]" />
+                  <span>{showHint ? 'Pista visible' : 'Ver pista'}</span>
+                </button>
+              )}
+
+              {feedback && !feedback.ok && (
+                <button
+                  type="button"
+                  onClick={resetPositionState}
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#D4AF37] px-4 text-sm font-semibold text-[#10141D]"
+                >
+                  <RotateCcw className="h-4 w-4 shrink-0" />
+                  Reintentar
+                </button>
+              )}
+
+              {feedback && (
+                <button
+                  type="button"
+                  onClick={handleNext}
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#35C98A] px-4 text-sm font-semibold text-[#10141D]"
+                >
+                  Siguiente
+                  <ArrowRight className="h-4 w-4 shrink-0" />
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

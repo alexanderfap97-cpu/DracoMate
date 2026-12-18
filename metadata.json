@@ -1,0 +1,6 @@
+{
+  "name": "DracoMate — Academia del Dragón",
+  "description": "Plataforma educativa interactiva de ajedrez para un jugador con mentores dragones, Stockfish 19 local, lecciones guiadas, bots y soporte offline.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
