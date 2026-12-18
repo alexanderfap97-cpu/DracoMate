@@ -1,4 +1,4 @@
-import React, {useMemo, useState} from 'react';
+import React, {useEffect,useMemo,useRef,useState} from 'react';
 import {
   ArrowRight,
   CalendarClock,
@@ -67,12 +67,16 @@ export const TrainView: React.FC<TrainViewProps> = ({
   onCompleteReview,
 }) => {
   const [filter, setFilter] = useState<ThemeFilter>('todos');
+  const [mobileFiltersOpen,setMobileFiltersOpen]=useState(false);
   const [difficulty,setDifficulty]=useState('all');
   const [puzzleIdx, setPuzzleIdx] = useState(0);
   const [mode, setMode] = useState<'puzzles' | 'reviews'>('puzzles');
   const [reviewIdx, setReviewIdx] = useState(0);
   const [reviewSnapshot,setReviewSnapshot]=useState<ReviewItemRecord|null>(null);
   const [solutionIndex,setSolutionIndex]=useState(0);
+  const [replyPending,setReplyPending]=useState(false);
+  const replyTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+  useEffect(()=>()=>{if(replyTimer.current)clearTimeout(replyTimer.current);},[]);
   const [visited,setVisited]=useState<string[]>([]);
   const [showHint, setShowHint] = useState(false);
   const [feedback, setFeedback] = useState<{ok: boolean; text: string} | null>(null);
@@ -120,6 +124,8 @@ export const TrainView: React.FC<TrainViewProps> = ({
   const orientation = startFen.split(' ')[1] === 'b' ? 'b' : 'w';
 
   const resetPositionState = () => {
+    if(replyTimer.current){clearTimeout(replyTimer.current);replyTimer.current=null;}
+    setReplyPending(false);
     setShowHint(false);
     setFeedback(null);
     setLastMove(null);
@@ -127,7 +133,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
   };
 
   const handleMove = (move: {from: string; to: string; promotion?: string}) => {
-    if (feedback) return;
+    if (feedback||replyPending||replyTimer.current) return;
     const played = tryPlayMove(activeFen, move);
     if (!played) return;
     setDisplayFenOverride(played.nextFen);
@@ -154,8 +160,18 @@ export const TrainView: React.FC<TrainViewProps> = ({
     try{
       const outcome=puzzleStep(currentPuzzle,activeFen,solutionIndex,played.uci);
       if(!outcome)return;
+      if(outcome.correct&&!outcome.done){
+        setSolutionIndex(outcome.index);setShowHint(false);playSound('move',soundEnabled);
+        // Show the learner's move first; then animate the rival's reply.
+        setReplyPending(true);
+        replyTimer.current=setTimeout(()=>{
+          replyTimer.current=null;
+          setDisplayFenOverride(outcome.fen);setLastMove({from:outcome.lastMove.from,to:outcome.lastMove.to});
+          setReplyPending(false);playSound('move',soundEnabled);
+        },animationsEnabled?320:120);
+        return;
+      }
       setDisplayFenOverride(outcome.fen);setLastMove({from:outcome.lastMove.from,to:outcome.lastMove.to});
-      if(outcome.correct&&!outcome.done){setSolutionIndex(outcome.index);setShowHint(false);playSound('move',soundEnabled);return;}
       const ok=outcome.correct&&outcome.done;
       setFeedback({ok,text:ok?currentPuzzle.explanation:'No es la continuación exacta. Revisa la amenaza y vuelve a intentarlo.'});
       playSound(ok?'success':'error',soundEnabled);triggerHaptic(ok?20:[30,30],hapticsEnabled);
@@ -176,10 +192,10 @@ export const TrainView: React.FC<TrainViewProps> = ({
   const turnText = orientation === 'w' ? 'Juegan blancas' : 'Juegan negras';
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-5xl space-y-2.5 overflow-x-clip px-3 py-2.5 sm:space-y-4 sm:px-6 lg:py-6">
+    <div className="mx-auto w-full min-w-0 max-w-[1320px] space-y-2.5 overflow-x-clip px-3 py-2.5 sm:space-y-4 sm:px-6 lg:py-6">
       {/* Compact Header + Mode Switcher */}
       <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <div className="hidden sm:block">
+        <div className="sr-only sm:not-sr-only">
           <h1 className="font-display-serif text-2xl font-bold text-[#E6EBF5]">Entrenar</h1>
           <p className="mt-1 text-sm text-[#98A4BA]">
             Táctica, mate y repasos espaciados.
@@ -193,7 +209,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
               setMode('puzzles');setReviewSnapshot(null);
               resetPositionState();
             }}
-            className={`min-h-[38px] min-w-0 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold tabular-nums transition sm:px-3.5 ${
+            className={`min-h-[44px] min-w-0 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold tabular-nums transition sm:px-3.5 ${
               mode === 'puzzles' ? 'bg-[#D4AF37] text-[#10141D]' : 'text-[#98A4BA] hover:text-white'
             }`}
           >
@@ -205,7 +221,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
               setMode('reviews');setReviewSnapshot(null);setReviewIdx(0);
               resetPositionState();
             }}
-            className={`min-h-[38px] min-w-0 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold tabular-nums transition sm:px-3.5 ${
+            className={`min-h-[44px] min-w-0 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold tabular-nums transition sm:px-3.5 ${
               mode === 'reviews' ? 'bg-[#D4AF37] text-[#10141D]' : 'text-[#98A4BA] hover:text-white'
             }`}
           >
@@ -215,8 +231,17 @@ export const TrainView: React.FC<TrainViewProps> = ({
       </div>
 
       {/* Single-row Filter Strip + actionable Weakness Shortcut */}
-      {mode === 'puzzles' && (
-        <div className="-mx-3 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-3 pb-0.5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
+      {mode === 'puzzles' && <>
+        <button type="button" aria-expanded={mobileFiltersOpen} onClick={()=>setMobileFiltersOpen(v=>!v)} className="compact-filter-toggle min-h-[36px] w-full items-center justify-between rounded-lg border border-white/10 bg-[#151B27] px-3 text-xs font-medium text-[#D4AF37]"><span>Filtros de entrenamiento</span><span>{mobileFiltersOpen?'Cerrar':'Abrir'}</span></button>
+        <div data-open={mobileFiltersOpen} className="compact-mobile-filters grid grid-cols-2 gap-2 md:hidden">
+          <select aria-label="Tema de problemas" value={filter} onChange={e=>{setFilter(e.target.value as ThemeFilter);setPuzzleIdx(0);resetPositionState();}} className="min-h-[44px] min-w-0 rounded-xl border border-white/10 bg-[#1B2332] px-2 text-xs text-[#E6EBF5] sm:text-sm">
+            <option value="todos">Todos los temas</option><option value="mate">Mate</option><option value="tactica">Táctica</option><option value="defensa">Defensa</option><option value="final">Finales</option>
+          </select>
+          <select aria-label="Dificultad de problemas" value={difficulty} onChange={e=>{setDifficulty(e.target.value);setPuzzleIdx(0);resetPositionState();}} className="min-h-[44px] min-w-0 rounded-xl border border-white/10 bg-[#1B2332] px-2 text-xs text-[#E6EBF5] sm:text-sm">
+            <option value="all">Todos los niveles</option><option value="easy">Menos de 800</option><option value="medium">800–1199</option><option value="hard">1200 o más</option>
+          </select>
+        </div>
+        <div className="hidden flex-wrap items-center gap-2 rounded-xl border border-white/8 bg-[#151B27] p-2 md:flex">
           {([
             ['todos', 'Todos'],
             ['mate', 'Mate'],
@@ -232,7 +257,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
                 setPuzzleIdx(0);
                 resetPositionState();
               }}
-              className={`min-h-[34px] shrink-0 whitespace-nowrap rounded-lg border px-3 text-xs font-medium transition ${
+              className={`min-h-[42px] shrink-0 whitespace-nowrap rounded-lg border px-3 text-xs font-medium transition ${
                 filter === key
                   ? 'border-[#D4AF37] bg-[#D4AF37]/15 text-[#E6EBF5]'
                   : 'border-white/10 bg-[#1B2332] text-[#98A4BA] hover:text-white'
@@ -241,29 +266,12 @@ export const TrainView: React.FC<TrainViewProps> = ({
               {label}
             </button>
           ))}
-          <select aria-label="Dificultad de problemas" value={difficulty} onChange={e=>{setDifficulty(e.target.value);setPuzzleIdx(0);resetPositionState();}} className="min-h-[34px] shrink-0 rounded-lg border border-white/10 bg-[#1B2332] px-2 text-xs text-[#E6EBF5]"><option value="all">Todos los niveles</option><option value="easy">Menos de 800</option><option value="medium">800–1199</option><option value="hard">1200 o más</option></select>
+          <select aria-label="Dificultad de problemas" value={difficulty} onChange={e=>{setDifficulty(e.target.value);setPuzzleIdx(0);resetPositionState();}} className="min-h-[42px] shrink-0 rounded-lg border border-white/10 bg-[#1B2332] px-2 text-xs text-[#E6EBF5]"><option value="all">Todos los niveles</option><option value="easy">Menos de 800</option><option value="medium">800–1199</option><option value="hard">1200 o más</option></select>
           <span className="shrink-0 text-xs text-[#98A4BA]">{externalPuzzles.length} Lichess · {filteredPuzzles.length} disponibles</span>
-          {weakestSkill && (
-            <button
-              type="button"
-              onClick={() => {
-                const target = skillToFilter(weakestSkill.skill);
-                setFilter(target);
-                setPuzzleIdx(0);
-                resetPositionState();
-              }}
-              className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#7853BA]/40 bg-[#7853BA]/12 px-3 text-xs font-medium text-[#E6EBF5] transition hover:border-[#7853BA]"
-            >
-              <Target className="h-3.5 w-3.5 shrink-0 text-[#B497EE]" />
-              <span>
-                Reforzar: {SKILL_LABELS[weakestSkill.skill]} ({weakestSkill.masteryScore}%)
-              </span>
-            </button>
-          )}
         </div>
-      )}
+      </>}
 
-      {mode === 'reviews' && dueReviews.length === 0 && !reviewSnapshot ? (
+      {mode==='puzzles'&&!currentPuzzle?<div className="rounded-2xl border border-white/10 bg-[#1B2332] p-5 text-center"><h2 className="text-lg font-semibold">No hay problemas para esta combinación</h2><p className="mt-2 text-sm text-[#B0BBD0]">Prueba otro tema o rango de dificultad.</p><button onClick={()=>{setDifficulty('all');setFilter('todos');setPuzzleIdx(0);resetPositionState();}} className="mt-4 min-h-[44px] rounded-xl bg-[#D4AF37] px-5 font-semibold text-[#10141D]">Ver todos los problemas</button></div>:mode === 'reviews' && dueReviews.length === 0 && !reviewSnapshot ? (
         <div className="rounded-2xl border border-[#35C98A]/30 bg-[#1B2332] p-8 text-center">
           <CalendarClock className="mx-auto h-10 w-10 text-[#35C98A]" />
           <h2 className="mt-3 text-lg font-semibold text-[#E6EBF5]">Todo al día</h2>
@@ -272,33 +280,35 @@ export const TrainView: React.FC<TrainViewProps> = ({
           </p>
         </div>
       ) : (
-        <div className="grid min-w-0 grid-cols-1 gap-2.5 sm:gap-5 md:grid-cols-[minmax(0,440px)_1fr] md:items-start lg:grid-cols-[minmax(0,480px)_1fr]">
+        <div className="chess-workbench">
           {/* Mobile 1-line turn/status bar above the board */}
-          <div className="flex min-w-0 items-center justify-between gap-2 px-0.5 text-xs md:hidden">
-            <span className="truncate font-semibold text-[#E6EBF5]">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 px-0.5 text-sm md:hidden">
+            <span className="min-w-0 break-words font-semibold text-[#E6EBF5]">
               {mode === 'puzzles' && currentPuzzle
                 ? localizeNotationTextEs(currentPuzzle.title)
                 : currentReview
                   ? SKILL_LABELS[currentReview.skill]
                   : ''}
             </span>
-            <span className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] tabular-nums text-[#D4AF37]">
-              {mode === 'puzzles' && currentPuzzle && solvedPuzzleIds.includes(currentPuzzle.id) && (
-                <CheckCircle2 className="h-3.5 w-3.5 text-[#35C98A]" />
+            <span className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs tabular-nums text-[#D4AF37]">
+              {mode === 'puzzles' && currentPuzzle && (
+                <CheckCircle2 className={`h-3.5 w-3.5 text-[#35C98A] ${solvedPuzzleIds.includes(currentPuzzle.id)?'':'invisible'}`} />
               )}
               {mode === 'puzzles' && currentPuzzle
                 ? `${SKILL_LABELS[currentPuzzle.skill]} · ~${currentPuzzle.rating}`
                 : turnText}
             </span>
+            {mode==='puzzles'&&currentPuzzle?.sourceUrl&&<a href={currentPuzzle.sourceUrl} target="_blank" rel="noreferrer" className="text-xs text-[#D4AF37] underline">Lichess</a>}
           </div>
 
-          {/* Board sized so board + controls fit inside 100dvh on phones without scrolling */}
-          <div className="mx-auto w-full min-w-0 max-w-[min(100%,calc(100dvh-285px),480px)] md:max-w-[min(100%,calc(100dvh-220px),480px)]">
+          <p className={`${mode==='puzzles'?'compact-puzzle-prompt':''} rounded-xl border border-white/10 bg-[#1B2332] px-3 py-2 text-sm leading-relaxed text-[#E6EBF5] md:hidden`}>{mode==='reviews'&&currentReview?localizeNotationTextEs(currentReview.prompt):'Encuentra la mejor jugada.'}</p>
+          {/* The board fills the usable width. Content scrolls rather than shrinking squares. */}
+          <div className="chess-board-column">
             <ChessBoard
               fen={activeFen}
               orientation={orientation}
               allowedColor={orientation}
-              interactive={!feedback&&Boolean(mode==='reviews'?currentReview:currentPuzzle)}
+              interactive={!feedback&&!replyPending&&Boolean(mode==='reviews'?currentReview:currentPuzzle)}
               onMove={handleMove}
               lastMove={lastMove}
               theme={boardTheme}
@@ -349,7 +359,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
 
             {/* Mobile compact prompt / feedback strip (zero scroll) */}
             <div
-              className={`rounded-xl border px-3 py-2 text-xs leading-snug md:hidden ${
+              className={`${!feedback&&!showHint?'hidden':''} rounded-xl border px-3 py-3 text-sm leading-relaxed md:hidden ${
                 feedback
                   ? feedback.ok
                     ? 'border-[#35C98A]/40 bg-[#35C98A]/10 text-[#E6EBF5]'
@@ -385,9 +395,10 @@ export const TrainView: React.FC<TrainViewProps> = ({
               />
             </div>
 
+            {replyPending&&<div role="status" className="rounded-lg border border-[#D4AF37]/20 bg-[#D4AF37]/8 p-3 text-sm text-[#D4AF37]">Respuesta del rival…</div>}
             {/* Primary Action Row */}
             <div className="flex gap-2">
-              {!feedback && mode === 'puzzles' && (
+              {!feedback && !replyPending && mode === 'puzzles' && (
                 <button
                   type="button"
                   onClick={() => setShowHint(true)}
@@ -420,6 +431,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
                 </button>
               )}
             </div>
+            {weakestSkill&&!replyPending&&mode==='puzzles'&&<button onClick={()=>{setFilter(skillToFilter(weakestSkill.skill));setPuzzleIdx(0);resetPositionState();}} className="flex min-h-[44px] items-center gap-2 rounded-xl border border-[#7853BA]/30 bg-[#7853BA]/10 px-3 text-left text-xs text-[#D6CDF5]"><Target className="h-4 w-4 shrink-0"/>Reforzar: {SKILL_LABELS[weakestSkill.skill]} ({weakestSkill.masteryScore}%)</button>}
           </div>
         </div>
       )}

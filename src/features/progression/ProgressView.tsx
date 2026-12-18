@@ -163,7 +163,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
       : 0;
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-5xl space-y-4 overflow-x-clip px-3 py-3 sm:space-y-5 sm:px-6 lg:py-6">
+    <div className="mx-auto w-full min-w-0 max-w-[1320px] space-y-4 overflow-x-clip px-3 py-3 sm:space-y-5 sm:px-6 lg:py-6">
       {/* Header + 3 focused tabs (kills 7-screen mobile scroll wall) */}
       <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
@@ -199,7 +199,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
           <section className="relative min-w-0 overflow-hidden rounded-2xl border border-[#D4AF37]/25 bg-[#1B2332]">
             {/* Ambient mobile backdrop to avoid tall stacked art image */}
             <img
-              src="/src/assets/images/dragon_awakening_art_1797614811264.jpg"
+              src="/art/dragon_awakening_art_1797614811264.webp"
               alt=""
               aria-hidden="true"
               referrerPolicy="no-referrer"
@@ -275,7 +275,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
 
               <div className="relative hidden min-h-[200px] lg:block lg:min-h-full">
                 <img
-                  src="/src/assets/images/dragon_awakening_art_1797614811264.jpg"
+                  src="/art/dragon_awakening_art_1797614811264.webp"
                   alt="Evolución del dragón sobre el tablero"
                   referrerPolicy="no-referrer"
                   className="h-full w-full object-cover"

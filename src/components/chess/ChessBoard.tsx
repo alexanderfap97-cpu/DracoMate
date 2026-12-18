@@ -16,6 +16,7 @@ import {
 } from '../../services/chessRules.ts';
 import {BOARD_THEMES} from '../../services/gamification.ts';
 import {ChessPiece} from './ChessPieces.tsx';
+import {resolveBoardTransition} from '../../services/boardMotion.ts';
 
 export interface ChessBoardProps {
   fen: string;
@@ -86,6 +87,8 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   } | null>(null);
 
   const [selectedSquare, setSelectedSquare] = useState<string | null>(null);
+  const [focusSquare,setFocusSquare]=useState<string|null>(null);
+  const [dropSquare,setDropSquare]=useState<string|null>(null);
   const [pendingPromotion, setPendingPromotion] = useState<{
     from: string;
     to: string;
@@ -101,6 +104,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   const lastDraggedMoveRef = useRef<{from: string; to: string} | null>(null);
   const prevBoardSnapshotRef = useRef<{
     fen: string;
+    orientation: PieceColor;
     pieces: Map<string, {type: PieceType; color: PieceColor}>;
   } | null>(null);
 
@@ -120,8 +124,10 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   // Compute transient capture ghost & castling rook slide from the previous FEN snapshot
   const moveFx = useMemo(() => {
     const prev = prevBoardSnapshotRef.current;
-    if (!animationsEnabled || !lastMove || !prev || prev.fen === fen) {
+    const transition=prev&&prev.orientation===orientation&&animationsEnabled?resolveBoardTransition(prev.fen,fen,lastMove,currentPiecesMap.get(lastMove?.to??'')?.type):null;
+    if (!transition || !lastMove || !prev) {
       return {
+        performed: false,
         wasDraggedDrop: false,
         rookSlide: null as {from: string; to: string} | null,
         capturedGhost: null as {square: string; piece: {type: PieceType; color: PieceColor}} | null,
@@ -164,18 +170,18 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
       }
     }
 
-    return {wasDraggedDrop, rookSlide, capturedGhost};
-  }, [animationsEnabled, fen, lastMove]);
+    return {performed:true,wasDraggedDrop, rookSlide, capturedGhost};
+  }, [animationsEnabled, fen, lastMove?.from,lastMove?.to,orientation,currentPiecesMap]);
 
   useEffect(() => {
-    prevBoardSnapshotRef.current = {fen, pieces: currentPiecesMap};
+    prevBoardSnapshotRef.current = {fen,orientation,pieces: currentPiecesMap};
     if (lastDraggedMoveRef.current) {
       const d = lastDraggedMoveRef.current;
       if (lastMove && d.from === lastMove.from && d.to === lastMove.to) {
         lastDraggedMoveRef.current = null;
       }
     }
-  }, [fen, currentPiecesMap, lastMove]);
+  }, [fen, currentPiecesMap, lastMove?.from,lastMove?.to,orientation]);
   const status = useMemo(() => {
     if (editorMode) {
       return {
@@ -199,8 +205,9 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
     setSelectedSquare(null);
     setPendingPromotion(null);
     setDragGhost(null);
+    setDropSquare(null);
     pointerSessionRef.current = null;
-  }, [fen, interactive, disabled, selectionMode]);
+  }, [fen, interactive, disabled, selectionMode,orientation]);
 
   const legalTargets = useMemo(() => {
     if (!selectedSquare || !showLegalMoves || selectionMode) return new Map<string, boolean>();
@@ -273,7 +280,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   };
 
   const getSquareFromClientPoint = (clientX: number, clientY: number): string | null => {
-    const rect = boardRef.current?.getBoundingClientRect();
+    const rect = boardRef.current?.firstElementChild?.getBoundingClientRect();
     if (!rect || rect.width === 0 || rect.height === 0) return null;
     const relX = (clientX - rect.left) / rect.width;
     const relY = (clientY - rect.top) / rect.height;
@@ -285,7 +292,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   };
 
   const handleBoardPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (disabled) return;
+    if (disabled || (!interactive&&!selectionMode&&!editorMode)) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
 
     const sq = getSquareFromClientPoint(e.clientX, e.clientY);
@@ -325,6 +332,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
     }
 
     if (session.isDragging && boardRef.current) {
+      setDropSquare(getSquareFromClientPoint(e.clientX,e.clientY));
       const rect = boardRef.current.getBoundingClientRect();
       setDragGhost({
         from: session.from,
@@ -341,6 +349,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
     if (!session || session.pointerId !== e.pointerId) return;
     pointerSessionRef.current = null;
     setDragGhost(null);
+    setDropSquare(null);
 
     try {
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
@@ -385,27 +394,16 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
         WebkitTouchCallout: 'none',
       }}
     >
-      {/* Visible non-color-only check / checkmate status badge when applicable */}
-      {(status.inCheck || status.isCheckmate) && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="mb-2 flex items-center justify-between rounded-lg border border-red-500/40 bg-red-950/70 px-3 py-1.5 text-xs font-semibold text-red-100"
-        >
-          <span>
-            {status.isCheckmate
-              ? status.terminationEs
-              : `Jaque al rey ${status.turn === 'w' ? 'blanco' : 'negro'}`}
-          </span>
-          <span className="font-mono text-[11px] text-red-300">
-            {status.checkedKingSquare?.toUpperCase()}
-          </span>
-        </div>
-      )}
+      {!editorMode && <div role="status" aria-live="polite" data-board-status className={`mb-2 flex min-h-[30px] items-center justify-between gap-2 rounded-lg border px-2.5 py-1 text-xs font-semibold ${status.inCheck?'border-red-500/45 bg-red-950/65 text-red-100':'border-white/10 bg-[#151B27] text-[#C7D1E3]'}`}>
+        <span className="flex items-center gap-1.5"><span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full border border-white/40 ${status.turn==='w'?'bg-[#F1EEE2]':'bg-[#171E2B]'}`}/>{status.isGameOver?status.terminationEs:status.inCheck?`Jaque al rey ${status.turn==='w'?'blanco':'negro'}`:`Turno de ${status.turn==='w'?'blancas':'negras'}`}</span>
+        {selectedSquare&&<span className="font-mono text-[#D4AF37]">{selectedSquare.toUpperCase()}</span>}
+        {status.checkedKingSquare&&!selectedSquare&&<span className="font-mono text-red-300">{status.checkedKingSquare.toUpperCase()}</span>}
+      </div>}
 
       <div
         ref={boardRef}
-        className="isolate relative aspect-square w-full overflow-hidden rounded-xl border border-[#D4AF37]/30 shadow-[0_22px_50px_-14px_rgba(0,0,0,0.72),0_0_0_1px_rgba(255,255,255,0.04)] touch-none"
+        className={`isolate relative aspect-square w-full overflow-hidden rounded-xl border border-[#D4AF37]/40 shadow-[0_18px_45px_-14px_rgba(0,0,0,0.65)] ${interactive||selectionMode||editorMode?'touch-none':'touch-pan-y'}`}
+        data-board-motion={moveFx.performed?'move':'idle'}
         onPointerDown={handleBoardPointerDown}
         onPointerMove={handleBoardPointerMove}
         onPointerUp={(e) => finishPointerSession(e, false)}
@@ -431,7 +429,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
             else if (isSelected) boxShadow = HIGHLIGHT_STYLES.selected;
 
             const isDraggingSource = dragGhost?.from === square;
-            const isKingArriving = Boolean(animationsEnabled && lastMove && lastMove.to === square && piece);
+            const isKingArriving = Boolean(moveFx.performed && lastMove && lastMove.to === square && piece);
             const isRookArriving = Boolean(
               animationsEnabled && moveFx.rookSlide && moveFx.rookSlide.to === square && piece,
             );
@@ -460,17 +458,23 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
             return (
               <div
                 key={square}
-                tabIndex={interactive && !disabled ? 0 : -1}
+                tabIndex={(interactive||selectionMode||editorMode)&&!disabled&&(focusSquare===square||(!focusSquare&&idx===0))?0:-1}
+                data-square={square}
+                aria-selected={isSelected || isMarked}
+                onFocus={()=>setFocusSquare(square)}
                 role="gridcell"
                 aria-label={`${square} ${pieceLabel}${isCheckedKing ? ' en jaque' : ''}${isSelected ? ' seleccionada' : ''}`}
                 onKeyDown={(e) => {
+                  const delta:Record<string,[number,number]>={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]};
+                  if(delta[e.key]){e.preventDefault();const [dy,dx]=delta[e.key];const next=matrix[Math.max(0,Math.min(7,row+dy))*8+Math.max(0,Math.min(7,col+dx))]?.square;if(next){setFocusSquare(next);boardRef.current?.querySelector<HTMLElement>(`[data-square="${next}"]`)?.focus();}return;}
+                  if(e.key==='Escape'){setSelectedSquare(null);return;}
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
                     handleTapSquare(square, piece);
                   }
                 }}
                 className={`relative flex items-center justify-center focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#D4AF37] ${
-                  isCheckedKing ? 'square-in-check' : ''
+                  isCheckedKing ? `square-in-check ${animationsEnabled?'check-animated':''} ${status.isCheckmate?'square-mated':''}` : ''
                 } ${animationsEnabled ? 'transition-[filter] duration-150' : ''} ${
                   interactive && !disabled ? 'cursor-pointer hover:brightness-105' : 'cursor-default'
                 }`}
@@ -479,6 +483,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                   boxShadow: isCheckedKing ? undefined : boxShadow || undefined,
                 }}
               >
+                {dropSquare===square&&dragGhost&&<span className="pointer-events-none absolute inset-[3%] z-10 rounded-sm border-[3px]" style={{borderColor:isTarget?'#35C98A':'#D4AF37'}}/>}
                 {/* Last move tint */}
                 {isLast && !isCheckedKing && (
                   <span
@@ -524,7 +529,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                 {isKingArriving && (
                   <span
                     key={`ring-${fen}-${square}`}
-                    className="capture-ring-flash pointer-events-none absolute inset-[8%] z-10 rounded-full border-2 border-[#D4AF37]/75"
+                    className={`capture-ring-flash pointer-events-none absolute inset-[8%] z-10 rounded-full border-2 ${moveFx.capturedGhost?'border-[#F2BF79]/90':'border-[#D4AF37]/50'}`}
                   />
                 )}
 
@@ -559,7 +564,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                     <div
                       className={`h-[86%] w-[86%] ${
                         isDraggingSource ? 'opacity-20' : 'opacity-100'
-                      } ${isSelected ? '-translate-y-[2px] scale-[1.07]' : ''} ${
+                      } ${isSelected && animationsEnabled ? '-translate-y-[2px] scale-[1.04]' : ''} ${
                         animationsEnabled ? 'transition-transform duration-150 ease-out' : ''
                       }`}
                     >
@@ -650,7 +655,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
             onPointerDown={(e) => e.stopPropagation()}
             onPointerUp={(e) => e.stopPropagation()}
           >
-            <div className="rounded-xl border border-[#D4AF37]/40 bg-[#1B2332] p-4 shadow-2xl">
+            <div className="mx-2 w-full max-w-[330px] rounded-xl border border-[#D4AF37]/40 bg-[#1B2332] p-3 shadow-2xl">
               <p className="mb-3 text-center text-sm font-semibold text-[#E6EBF5]">
                 Elige pieza para promocionar
               </p>
@@ -664,7 +669,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                       setPendingPromotion(null);
                       onMove?.({from: p.from, to: p.to, promotion: type});
                     }}
-                    className="flex min-h-[64px] min-w-[56px] flex-col items-center justify-center rounded-lg border border-white/10 bg-[#151B27] p-1.5 transition hover:border-[#D4AF37]"
+                    className="flex min-h-[64px] min-w-0 flex-col items-center justify-center rounded-lg border border-white/10 bg-[#151B27] p-1.5 transition hover:border-[#D4AF37]"
                   >
                     <div className="h-9 w-9">
                       <ChessPiece type={type} color={pendingPromotion.color} />
@@ -676,7 +681,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
               <button
                 type="button"
                 onClick={() => setPendingPromotion(null)}
-                className="mt-3 w-full rounded-lg py-1.5 text-xs text-[#98A4BA] hover:text-white"
+                className="mt-2 min-h-[44px] w-full rounded-lg py-1.5 text-xs text-[#98A4BA] hover:text-white"
               >
                 Cancelar
               </button>

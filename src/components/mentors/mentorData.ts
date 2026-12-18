@@ -13,7 +13,7 @@ export const MENTORS: Record<MentorId, MentorProfile> = {
       'Defensa y análisis',
     ],
     accentColor: '#D4AF37',
-    portraitUrl: '/src/assets/images/mentor_varkhan_1797614811981.jpg',
+    portraitUrl: '/art/mentor_varkhan_1797614811981.webp',
     greetings: [
       'Observa todo el tablero antes de tocar una sola pieza.',
       'En cada turno pregunta primero: ¿qué amenaza mi rival?',
@@ -47,7 +47,7 @@ export const MENTORS: Record<MentorId, MentorProfile> = {
       'Finales y repaso de errores',
     ],
     accentColor: '#7853BA',
-    portraitUrl: '/src/assets/images/mentor_aelyra_1797614810822.jpg',
+    portraitUrl: '/art/mentor_aelyra_1797614810822.webp',
     greetings: [
       '¡Qué bien verte de nuevo! Cada posición es un pequeño acertijo.',
       'Tómate tu tiempo; equivocarse es cómo entrenamos el ojo.',

@@ -336,9 +336,9 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
   }, [activeGame?.analyzedMoves]);
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-5xl space-y-4 overflow-x-clip px-3 py-3.5 sm:space-y-5 sm:px-6 lg:py-6">
+    <div className="mx-auto w-full min-w-0 max-w-[1320px] space-y-4 overflow-x-clip px-3 py-3.5 sm:space-y-5 sm:px-6 lg:py-6">
       <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="hidden min-w-0 sm:block">
+        <div className="sr-only sm:not-sr-only min-w-0">
           <h1 className="font-display-serif text-2xl font-bold text-[#E6EBF5]">Analizar</h1>
           <p className="mt-1 text-sm text-[#98A4BA]">
             Revisa tus partidas, explora variantes y evalúa cualquier posición.
@@ -411,13 +411,13 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
       )}
 
       {subMode === 'fen' && (
-        <div className="grid min-w-0 grid-cols-1 gap-4 sm:gap-5 md:grid-cols-[minmax(0,420px)_1fr] md:items-start lg:grid-cols-[minmax(0,488px)_1fr]">
-          <div className="mx-auto w-full min-w-0 max-w-[min(100%,calc(100dvh-230px),488px)] space-y-2">
+        <div className="chess-workbench">
+          <div className="chess-board-column space-y-2">
             <div className="md:hidden">
               <EvalBar cp={evalBarCp} mateIn={evalBarMate} layout="horizontal" orientation={orientation} />
             </div>
             <div className="flex items-stretch gap-2">
-              <div className="hidden md:block">
+              <div className="hidden md:mt-[38px] md:block">
                 <EvalBar cp={evalBarCp} mateIn={evalBarMate} layout="vertical" orientation={orientation} />
               </div>
               <div className="min-w-0 flex-1">
@@ -484,13 +484,13 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
       )}
 
       {subMode === 'history' && (
-        <div className="grid min-w-0 grid-cols-1 gap-3 sm:gap-5 md:grid-cols-[minmax(0,420px)_1fr] md:items-start lg:grid-cols-[minmax(0,488px)_1fr]">
-          <div className="mx-auto w-full min-w-0 max-w-[min(100%,calc(100dvh-285px),488px)] space-y-2 md:max-w-[min(100%,calc(100dvh-220px),488px)] md:space-y-3">
+        <div className="chess-workbench">
+          <div id="analysis-board-panel" className="chess-board-column chess-sticky space-y-2 md:space-y-3">
             <div className="md:hidden">
               <EvalBar cp={evalBarCp} mateIn={evalBarMate} layout="horizontal" orientation={orientation} />
             </div>
             <div className="flex items-stretch gap-2">
-              <div className="hidden md:block">
+              <div className="hidden md:mt-[38px] md:block">
                 <EvalBar cp={evalBarCp} mateIn={evalBarMate} layout="vertical" orientation={orientation} />
               </div>
               <div className="min-w-0 flex-1">
@@ -516,7 +516,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                   type="button"
                   onClick={() => jumpToPly(0)}
                   aria-label="Inicio"
-                  className="inline-flex min-h-[40px] min-w-[38px] items-center justify-center rounded-lg border border-white/10 bg-[#1B2332] text-[#E6EBF5] transition hover:border-white/25"
+                  className="inline-flex min-h-[44px] min-w-[36px] items-center justify-center rounded-lg border border-white/10 bg-[#1B2332] text-[#E6EBF5] transition hover:border-white/25"
                 >
                   <ChevronsLeft className="h-4 w-4" />
                 </button>
@@ -524,7 +524,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                   type="button"
                   onClick={() => jumpToPly(Math.max(0, ply - 1))}
                   aria-label="Anterior"
-                  className="inline-flex min-h-[40px] min-w-[38px] items-center justify-center rounded-lg border border-white/10 bg-[#1B2332] text-[#E6EBF5] transition hover:border-white/25"
+                  className="inline-flex min-h-[44px] min-w-[36px] items-center justify-center rounded-lg border border-white/10 bg-[#1B2332] text-[#E6EBF5] transition hover:border-white/25"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -535,7 +535,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                   type="button"
                   onClick={() => jumpToPly(Math.min(parsedGame.fens.length - 1, ply + 1))}
                   aria-label="Siguiente"
-                  className="inline-flex min-h-[40px] min-w-[38px] items-center justify-center rounded-lg border border-white/10 bg-[#1B2332] text-[#E6EBF5] transition hover:border-white/25"
+                  className="inline-flex min-h-[44px] min-w-[36px] items-center justify-center rounded-lg border border-white/10 bg-[#1B2332] text-[#E6EBF5] transition hover:border-white/25"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
@@ -543,7 +543,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                   type="button"
                   onClick={() => jumpToPly(parsedGame.fens.length - 1)}
                   aria-label="Final"
-                  className="inline-flex min-h-[40px] min-w-[38px] items-center justify-center rounded-lg border border-white/10 bg-[#1B2332] text-[#E6EBF5] transition hover:border-white/25"
+                  className="inline-flex min-h-[44px] min-w-[36px] items-center justify-center rounded-lg border border-white/10 bg-[#1B2332] text-[#E6EBF5] transition hover:border-white/25"
                 >
                   <ChevronsRight className="h-4 w-4" />
                 </button>
@@ -554,7 +554,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                   type="button"
                   onClick={() => setOrientation((o) => (o === 'w' ? 'b' : 'w'))}
                   aria-label="Girar tablero"
-                  className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-white/10 bg-[#1B2332] text-[#E6EBF5] transition hover:border-white/25"
+                  className="inline-flex min-h-[44px] min-w-[40px] items-center justify-center rounded-lg border border-white/10 bg-[#1B2332] text-[#E6EBF5] transition hover:border-white/25"
                 >
                   <RotateCw className="h-4 w-4" />
                 </button>
@@ -585,7 +585,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
 
             {/* Mobile 1-line instant evaluation summary */}
             {!variationMode && currentAnalyzedMove && currentAnalyzedMove.classification && (
-              <div className="flex items-center justify-between gap-2 rounded-lg border border-white/8 bg-[#151B27] px-3 py-1.5 text-xs md:hidden">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/8 bg-[#151B27] px-3 py-1.5 text-xs md:hidden">
                 <span className="truncate font-mono text-[#E6EBF5]">
                   {formatSanEs(currentAnalyzedMove.san)}{' '}
                   {CLASSIFICATION_SYMBOLS[currentAnalyzedMove.classification]}{' '}
@@ -601,7 +601,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
 
             {variationMode && (
               <div className="rounded-xl border border-[#7853BA]/35 bg-[#7853BA]/10 px-3 py-2 text-xs text-[#E6EBF5]">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span>Variante libre · mueve cualquier pieza.</span>
                   <button
                     type="button"
@@ -698,14 +698,14 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                       PGN
                     </button>
                   </div>
-                  <div className="mt-2 flex items-center justify-between gap-2 text-xs text-[#98A4BA]">
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#98A4BA]">
                     <label className="flex items-center gap-2"><input type="checkbox" checked={deepReview} disabled={analyzing} onChange={e=>setDeepReview(e.target.checked)}/> Análisis profundo (más lento)</label>
                     {analyzing&&<button type="button" onClick={()=>analysisAbort.current?.abort()} className="rounded-lg border border-white/15 px-2 py-1.5">Cancelar</button>}
                   </div>
                   {analysisError && <p className="mt-2 text-xs text-[#EF4444]">{analysisError}</p>}
                 </div>
 
-                {activeGame && <GameReviewSummary game={activeGame} total={parsedGame.movesUci.length} onCategory={(category:MoveClassification,color)=>{const m=activeGame.analyzedMoves?.find(m=>m.classification===category&&m.color===color&&m.ply>=ply);const first=m??activeGame.analyzedMoves?.find(m=>m.classification===category&&m.color===color);if(first)jumpToPly(first.ply+1);}}/>}
+                {activeGame && <GameReviewSummary game={activeGame} total={parsedGame.movesUci.length} onCategory={(category:MoveClassification,color)=>{const m=activeGame.analyzedMoves?.find(m=>m.classification===category&&m.color===color&&m.ply>=ply);const first=m??activeGame.analyzedMoves?.find(m=>m.classification===category&&m.color===color);if(first){jumpToPly(first.ply+1);if(window.innerWidth<768)document.getElementById('analysis-board-panel')?.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}}}/>}
                 {/* Real eval chart (only rendered when Stockfish actually ran!) */}
                 {evalGraphPoints && (
                   <div className="rounded-xl border border-white/10 bg-[#1B2332] p-3">

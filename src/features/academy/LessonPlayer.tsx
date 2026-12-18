@@ -275,9 +275,9 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
 
   return (
     <div
-      className={`mx-auto w-full min-w-0 max-w-5xl overflow-x-clip px-3 sm:px-6 ${
+      className={`mx-auto w-full min-w-0 max-w-[1320px] overflow-x-clip px-3 sm:px-6 ${
         isPracticeActive
-          ? 'flex h-[100dvh] flex-col pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.6rem,env(safe-area-inset-bottom))] md:block md:h-auto md:py-4'
+          ? 'flex min-h-[100dvh] flex-col pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.9rem,env(safe-area-inset-bottom))] md:block md:min-h-0 md:py-5'
           : 'py-3 sm:py-4'
       }`}
     >
@@ -362,9 +362,14 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
 
       {/* ACTIVE PRACTICE — anchored board + self-scrolling guidance pane + pinned thumb actions on mobile */}
       {isPracticeActive && (
-        <div className="flex min-h-0 flex-1 flex-col gap-2 md:grid md:grid-cols-[minmax(0,440px)_1fr] md:items-start md:gap-5 lg:grid-cols-[minmax(0,480px)_1fr]">
+        <div className="chess-workbench flex-1">
+          {/* The learner reads the challenge before touching the board on small screens. */}
+          {<div className="rounded-xl border border-[#D4AF37]/20 bg-[#1B2332] p-3 text-sm leading-relaxed text-[#E6EBF5] md:hidden">
+            <div className="mb-1 text-xs font-semibold text-[#D4AF37]">{localizeNotationTextEs(exercise.title)}</div>
+            {localizeNotationTextEs(exercise.prompt)}
+          </div>}
           {/* Always-visible board */}
-          <div className="mx-auto w-full min-w-0 shrink-0 max-w-[min(100%,calc(100dvh-268px),440px)] md:max-w-[min(100%,calc(100dvh-210px),480px)]">
+          <div className="chess-board-column">
             <ChessBoard
               fen={displayFen}
               orientation={exercise.orientation}
@@ -391,13 +396,13 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
           {/* Right column on desktop / middle guidance + bottom action bar on mobile */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 md:gap-3.5">
             {/* Scrollable guidance area only if content exceeds remaining viewport height */}
-            <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain pr-0.5 md:overflow-visible md:space-y-3.5 md:pr-0">
-              <div className="flex items-baseline justify-between gap-2 md:block">
+            <div className="min-w-0 flex-1 space-y-3 md:space-y-3.5">
+              <div className={machineState === 'AWAITING_INPUT' ? 'hidden md:block' : 'flex items-baseline justify-between gap-2 md:block'}>
                 <div className="hidden text-xs text-[#D4AF37] md:block">
                   {localizeNotationTextEs(exercise.stageLabel)} · Posición {exerciseIndex + 1} de{' '}
                   {lesson.exercises.length}
                 </div>
-                <h3 className="truncate text-sm font-semibold text-[#E6EBF5] md:mt-0.5 md:text-lg">
+                <h3 className="break-words text-sm font-semibold text-[#E6EBF5] md:mt-0.5 md:text-lg">
                   {localizeNotationTextEs(exercise.title)}
                 </h3>
                 <span className="shrink-0 text-[11px] text-[#D4AF37] md:hidden">
@@ -406,7 +411,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
               </div>
 
               {/* Compact MentorCard on phones, full card on tablet/desktop */}
-              <div className="md:hidden">
+              <div className={machineState === 'AWAITING_INPUT' && hintLevel===0 ? 'hidden' : 'md:hidden'}>
                 <MentorCard
                   compact
                   mentorId={lesson.mentorId}
@@ -442,7 +447,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                         key={ch.id}
                         type="button"
                         onClick={() => handleChoice(ch.id)}
-                        className="w-full rounded-xl border border-white/15 bg-[#1B2332] px-3 py-2 text-left transition hover:border-[#D4AF37] md:p-3.5"
+                        className="min-h-[48px] w-full rounded-xl border border-white/15 bg-[#1B2332] px-3 py-3 text-left transition hover:border-[#D4AF37] md:p-3.5"
                       >
                         <div className="text-xs font-semibold text-[#E6EBF5] md:text-sm">
                           {localizeNotationTextEs(ch.label)}
@@ -457,7 +462,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             </div>
 
             {/* Pinned thumb-zone controls (always visible without scrolling!) */}
-            <div className="shrink-0 space-y-2 pt-1 md:pt-0">
+            <div className="lesson-actions shrink-0 space-y-2 rounded-xl border border-white/8 bg-[#151B27] p-2 md:p-3">
               {exercise.type === 'select_squares' && machineState === 'AWAITING_INPUT' && (
                 <button
                   type="button"

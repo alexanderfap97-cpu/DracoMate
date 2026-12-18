@@ -510,7 +510,7 @@ export default function App() {
       <div className="flex min-h-screen items-center justify-center bg-[#10141D] text-[#E6EBF5]">
         <div className="flex flex-col items-center gap-3">
           <img
-            src="/src/assets/images/dragon_crest_icon_1797614810917.jpg"
+            src="/art/dragon_crest_icon_1797614810917.webp"
             alt="DracoMate"
             className="h-14 w-14 rounded-xl"
           />
@@ -531,10 +531,10 @@ export default function App() {
   const streakLabel = profile.streakDays === 1 ? '1 día' : `${profile.streakDays} días`;
 
   return (
-    <div className="min-h-[100dvh] bg-[#10141D] text-[#E6EBF5] lg:h-[100dvh] lg:overflow-hidden">
+    <div data-active-tab={activeTab} className="min-h-[100dvh] bg-[#10141D] text-[#E6EBF5] lg:h-[100dvh] lg:overflow-hidden">
       <div className="flex min-h-[100dvh] lg:h-full lg:min-h-0">
         {/* Desktop Sidebar — completely fixed in viewport while only the right panel scrolls */}
-        <aside className="hidden lg:flex lg:h-full lg:w-64 lg:shrink-0 lg:flex-col lg:overflow-y-auto lg:border-r lg:border-white/8 lg:bg-[#151B27] lg:p-4">
+        <aside className="hidden lg:flex lg:h-full lg:w-[216px] xl:w-60 2xl:w-64 lg:shrink-0 lg:flex-col lg:overflow-y-auto lg:border-r lg:border-white/8 lg:bg-[#151B27] lg:p-4">
           <button
             type="button"
             onClick={() => {
@@ -544,7 +544,7 @@ export default function App() {
             className="flex items-center gap-3 rounded-xl px-1 py-1 text-left transition hover:opacity-95"
           >
             <img
-              src="/src/assets/images/dragon_crest_icon_1797614810917.jpg"
+              src="/art/dragon_crest_icon_1797614810917.webp"
               alt="Emblema DracoMate"
               referrerPolicy="no-referrer"
               className="h-10 w-10 rounded-xl border border-[#D4AF37]/30"
@@ -564,6 +564,7 @@ export default function App() {
                 <button
                   key={id}
                   type="button"
+                  aria-current={active?'page':undefined}
                   onClick={() => {
                     setCurrentLesson(null);
                     setActiveTab(id);
@@ -690,7 +691,7 @@ export default function App() {
         >
           {/* Compact Mobile Header (hidden during active lesson for distraction-free full viewport) */}
           {!currentLesson && (
-            <header className="sticky top-0 z-40 flex min-h-[3.25rem] min-w-0 items-center justify-between gap-2 border-b border-white/8 bg-[#10141D]/92 px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur-md sm:px-5 lg:hidden">
+            <header className="mobile-app-header sticky top-0 z-40 flex min-h-[3.25rem] min-w-0 items-center justify-between gap-2 border-b border-white/8 bg-[#10141D]/92 px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur-md sm:px-5 lg:hidden">
               <button
                 type="button"
                 onClick={() => {
@@ -700,7 +701,7 @@ export default function App() {
                 className="flex min-w-0 items-center gap-2 text-left"
               >
                 <img
-                  src="/src/assets/images/dragon_crest_icon_1797614810917.jpg"
+                  src="/art/dragon_crest_icon_1797614810917.webp"
                   alt="DracoMate"
                   referrerPolicy="no-referrer"
                   className="h-7 w-7 shrink-0 rounded-lg border border-[#D4AF37]/25"
@@ -872,7 +873,7 @@ export default function App() {
       )}
 
       <OfflineIndicator />
-      <SWUpdateBanner busy={Boolean(currentLesson) || activeTab === 'jugar'} />
+      <SWUpdateBanner busy={Boolean(currentLesson) || (activeTab === 'jugar' && Boolean(activeGame))} />
 
       {showOnboarding && (
         <OnboardingModal
