@@ -311,10 +311,15 @@ export interface ReviewItemRecord {
 }
 
 export type MoveClassification =
+  | 'brilliant'
+  | 'great'
   | 'best'
+  | 'excellent'
   | 'good'
+  | 'book'
   | 'inaccuracy'
   | 'mistake'
+  | 'miss'
   | 'blunder';
 
 export interface AnalyzedMove {
@@ -333,6 +338,10 @@ export interface AnalyzedMove {
   cpLoss: number | null;
   classification: MoveClassification | null;
   pedagogicalNote: string | null;
+  accuracy?: number;
+  reviewVersion?: number;
+  depth?: number;
+  bestLine?: string[];
 }
 
 export interface SavedGameRecord {
@@ -444,4 +453,6 @@ export interface BackupPayload {
   games: SavedGameRecord[];
   reviewQueue: ReviewItemRecord[];
   solvedPuzzleIds: string[];
+  activeGame?: ActiveGameRecord;
+  activeLesson?: ActiveLessonRecord;
 }

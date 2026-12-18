@@ -16,8 +16,9 @@ export function selectBotMoveFromCandidates(
   fen: string,
   bot: BotProfile,
   candidates: EngineEvaluation[],
+  random:()=>number=Math.random,
 ): {uci: string; isIntentionalMistake: boolean} | null {
-  const valid = candidates.filter((c) => c.bestMoveUci && tryPlayMove(fen, c.bestMoveUci));
+  const valid = candidates.filter((c) => c.bestMoveUci && (c.scoreCp!==null||c.mateIn!==null) && tryPlayMove(fen, c.bestMoveUci)).sort((a,b)=>evalToCp(b)-evalToCp(a));
   if (valid.length === 0) return null;
   if (valid.length === 1) return {uci: valid[0].bestMoveUci, isIntentionalMistake: false};
 
@@ -42,19 +43,19 @@ export function selectBotMoveFromCandidates(
   });
 
   // Chance to choose a human-plausible suboptimal candidate within blunder cap
-  const roll = Math.random();
+  const roll = random();
   if (roll < bot.errorProbability) {
-    const plausible = weighted.filter(
-      (w) => w.idx > 0 && w.loss >= 15 && w.loss <= bot.maxBlunderCp && w.score > -9000,
-    );
+    const plausible = weighted.filter(w=>w.idx>0&&w.loss>=15&&w.loss<=bot.maxBlunderCp&&(w.score>-9000||bot.estimatedRating<=600));
     if (plausible.length > 0) {
-      const picked = plausible[Math.floor(Math.random() * plausible.length)];
+      const weights=plausible.map(w=>Math.max(1, 1+w.styleBonus/25+(bot.estimatedRating<=600?w.loss/100:1-w.loss/Math.max(1,bot.maxBlunderCp))));
+      let roll=random()*weights.reduce((a,b)=>a+b,0);
+      const picked=plausible[weights.findIndex(v=>(roll-=v)<=0)]??plausible[plausible.length-1];
       return {uci: picked.c.bestMoveUci, isIntentionalMistake: true};
     }
   }
 
   // Otherwise pick the best move factoring tiny style preference inside top window
-  const topWindow = weighted.filter((w) => w.loss <= 35);
+  const topWindow = weighted.filter((w) => w.loss <= (bot.estimatedRating>=1000?10:35));
   topWindow.sort((a, b) => b.score + b.styleBonus - (a.score + a.styleBonus));
   return {
     uci: (topWindow[0] ?? weighted[0]).c.bestMoveUci,
@@ -67,7 +68,7 @@ export function shouldBotResign(
   evalFromBotPerspective: EngineEvaluation | null,
   consecutiveBadMoves: number,
 ): boolean {
-  if (!evalFromBotPerspective) return false;
+  if (!evalFromBotPerspective||(evalFromBotPerspective.scoreCp===null&&evalFromBotPerspective.mateIn===null)) return false;
   // Never resign arbitrarily on a single bad position
   if (consecutiveBadMoves < 3) return false;
   const cp = evalToCp(evalFromBotPerspective);
@@ -78,7 +79,7 @@ export function shouldBotAcceptDraw(
   bot: BotProfile,
   evalFromBotPerspective: EngineEvaluation | null,
 ): boolean {
-  if (!evalFromBotPerspective) return false;
+  if (!evalFromBotPerspective||(evalFromBotPerspective.scoreCp===null&&evalFromBotPerspective.mateIn===null)) return false;
   const cp = evalToCp(evalFromBotPerspective);
   return cp <= bot.drawAcceptRangeCp;
 }

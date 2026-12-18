@@ -14,7 +14,7 @@ import {PUBLISHED_LESSONS} from './curriculum/lessons.ts';
 import {AcademyView} from './features/academy/AcademyView.tsx';
 import {LessonPlayer} from './features/academy/LessonPlayer.tsx';
 import {OnboardingModal} from './features/academy/OnboardingModal.tsx';
-import {formatSanEs, localizeNotationTextEs} from './services/chessRules.ts';
+import {tryPlayMove,formatSanEs, localizeNotationTextEs} from './services/chessRules.ts';
 import {
   BOARD_THEMES,
   applyStudyStreak,
@@ -83,6 +83,7 @@ const NAV_ITEMS: Array<{id: NavTab; label: string; icon: React.ComponentType<{cl
 
 export default function App() {
   const [ready, setReady] = useState(false);
+  const [storageError,setStorageError]=useState(false);
   const [activeTab, setActiveTab] = useState<NavTab>('aprender');
   const [profile, setProfile] = useState<UserProfileRecord | null>(null);
   const [lessonProgress, setLessonProgress] = useState<LessonProgressRecord[]>([]);
@@ -106,11 +107,11 @@ export default function App() {
     rightPaneRef.current?.scrollTo({top: 0});
   }, [activeTab, currentLesson]);
 
-  // Auto-load optional public/data/lichess-puzzles.json when present
+  // Load verified, locally bundled, offline-capable CC0 Lichess packs.
   useEffect(() => {
     let cancelled = false;
-    fetch('/data/lichess-puzzles.json', {method: 'GET'})
-      .then((res) => (res.ok ? res.json() : null))
+    Promise.all([400,600,800,1000,1200].map(band=>fetch('/data/lichess-'+band+'.json').then(r=>r.ok?r.json():[]).catch(()=>[])))
+      .then(packs=>packs.flat())
       .then((data: unknown) => {
         if (cancelled || !Array.isArray(data)) return;
         const valid = data.filter(
@@ -156,7 +157,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    loadAllFromDb();
+    loadAllFromDb().catch(()=>setStorageError(true));
   }, [loadAllFromDb]);
 
   const lessonProgressMap = useMemo(() => {
@@ -172,11 +173,8 @@ export default function App() {
 
   const saveProfilePatch = useCallback(
     async (updater: (prev: UserProfileRecord) => UserProfileRecord) => {
-      const current = await ensureInitialData();
-      const next = {...updater(current), updatedAt: Date.now()};
-      await db.profile.put(next);
-      setProfile(next);
-      return next;
+      const next=await db.transaction('rw',db.profile,async()=>{const current=await db.profile.get('local');if(!current)throw new Error('Perfil local no inicializado');const next={...updater(current),updatedAt:Date.now()};await db.profile.put(next);return next;});
+      setProfile(next);return next;
     },
     [],
   );
@@ -367,6 +365,7 @@ export default function App() {
       const updatedSkill = await updateSkillStat(puzzle.skill, wasCorrect);
       setSkillStats((prev) => prev.map((s) => (s.skill === updatedSkill.skill ? updatedSkill : s)));
       if (wasCorrect) {
+        const previouslySolved=(await getSolvedPuzzleIds()).includes(puzzle.id);
         const ids = await markPuzzleSolved(puzzle.id);
         setSolvedPuzzleIds(ids);
         await saveProfilePatch((prev) => {
@@ -375,8 +374,8 @@ export default function App() {
           if (ids.length >= 10) unlocked.add('diez_problemas');
           return {
             ...streaked,
-            xp: streaked.xp + 20,
-            crystals: streaked.crystals + 5,
+            xp: streaked.xp + (previouslySolved?0:20),
+            crystals: streaked.crystals + (previouslySolved?0:5),
             totalPuzzlesSolved: ids.length,
             totalPuzzlesAttempted: streaked.totalPuzzlesAttempted + 1,
             unlockedAchievements: Array.from(unlocked),
@@ -388,7 +387,7 @@ export default function App() {
           itemType: 'puzzle',
           refId: puzzle.id,
           skill: puzzle.skill,
-          fen: puzzle.fen,
+          fen: puzzle.setupMoveUci?(tryPlayMove(puzzle.fen,puzzle.setupMoveUci)?.nextFen??puzzle.fen):puzzle.fen,
           solutionUci: puzzle.solutionMovesUci[0] ?? '',
           prompt: `Repaso: ${puzzle.title}`,
           explanation: puzzle.explanation,
@@ -429,15 +428,16 @@ export default function App() {
   }, []);
 
   const handleAddMistakeToReview = useCallback(async (move: AnalyzedMove) => {
-    const solutionUci = move.bestMoveUci ?? move.uci;
+    const solutionUci = move.bestMoveUci;
+    if(!solutionUci||!tryPlayMove(move.fenBefore,solutionUci))return;
     const item = createReviewItem({
-      id: `rev-gm-${move.ply}-${move.uci}`,
+      id: `rev-gm-${move.fenBefore}-${move.uci}`,
       itemType: 'game_mistake',
-      refId: `${move.ply}-${move.uci}`,
+      refId: `${move.fenBefore}-${move.uci}`,
       skill: 'safety',
       fen: move.fenBefore,
       solutionUci,
-      prompt: `Corrige el error en la jugada ${formatSanEs(move.san)} (buscando ${move.bestMoveSan ? formatSanEs(move.bestMoveSan) : solutionUci}).`,
+      prompt: `Corrige el error en la jugada ${formatSanEs(move.san)}. Busca la mejor alternativa.`,
       explanation: localizeNotationTextEs(
         move.pedagogicalNote ??
           'Repasa esta posición buscando mejorar la seguridad y coordinación de tus piezas.',
@@ -514,7 +514,7 @@ export default function App() {
             alt="DracoMate"
             className="h-14 w-14 rounded-xl"
           />
-          <p className="text-sm text-[#98A4BA]">Cargando la Academia del Dragón…</p>
+          {storageError?<><p className="text-sm text-[#98A4BA]">No se pudo abrir el almacenamiento local. Comprueba que el navegador permite guardar datos.</p><button className="rounded-lg bg-[#D4AF37] p-3 text-black" onClick={()=>{setStorageError(false);loadAllFromDb().catch(()=>setStorageError(true));}}>Reintentar</button></>:<p className="text-sm text-[#98A4BA]">Cargando la Academia del Dragón…</p>}
         </div>
       </div>
     );
@@ -730,6 +730,7 @@ export default function App() {
               <LessonPlayer
                 lesson={currentLesson.lesson}
                 initialExerciseIndex={currentLesson.resumeIndex}
+                initialProgress={currentLesson.resumeIndex>0&&activeLessonRecord?.lessonId===currentLesson.lesson.id?activeLessonRecord:undefined}
                 boardTheme={boardTheme}
                 showCoordinates={profile.settings.showCoordinates}
                 showLegalMoves={profile.settings.showLegalMoves}

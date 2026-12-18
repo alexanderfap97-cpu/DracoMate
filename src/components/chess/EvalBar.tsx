@@ -24,7 +24,8 @@ export function formatEvalScore(cp: number | null, mateIn: number | null): strin
   if (mateIn !== null) {
     return mateIn > 0 ? `M${mateIn}` : `-M${Math.abs(mateIn)}`;
   }
-  if (cp === null) return '0.0';
+  if (cp === null) return '—';
+  if(Math.abs(cp)>=10000)return cp>0?'Mate B':'Mate N';
   const val = cp / 100;
   return val > 0 ? `+${val.toFixed(1)}` : val.toFixed(1);
 }

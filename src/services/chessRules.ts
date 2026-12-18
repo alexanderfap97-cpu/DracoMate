@@ -353,6 +353,7 @@ export function parsePgnToMoves(pgn: string): {
   movesSan: string[];
   movesUci: string[];
   fens: string[];
+  result?: '1-0'|'0-1'|'1/2-1/2'|'*';
   error?: string;
 } {
   const hasSpanishMarkers =
@@ -369,7 +370,8 @@ export function parsePgnToMoves(pgn: string): {
       const chess = new Chess();
       chess.loadPgn(candidate);
       const history = chess.history({verbose: true});
-      const replay = new Chess();
+      const headers=chess.getHeaders();
+      const replay = new Chess(history[0]?.before ?? headers.FEN ?? undefined);
       const fens: string[] = [replay.fen()];
       const movesSan: string[] = [];
       const movesUci: string[] = [];
@@ -379,7 +381,9 @@ export function parsePgnToMoves(pgn: string): {
         movesSan.push(m.san);
         movesUci.push(moveToUci(m));
       }
-      return {valid: true, movesSan, movesUci, fens};
+      const rawResult=headers.Result;
+      const result=rawResult==='1-0'||rawResult==='0-1'||rawResult==='1/2-1/2'?rawResult:inspectGameStatus(chess.fen()).result;
+      return {valid: true, movesSan, movesUci, fens,result};
     } catch (err) {
       lastErr = err;
     }
