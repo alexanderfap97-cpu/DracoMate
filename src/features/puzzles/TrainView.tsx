@@ -16,6 +16,7 @@ import {
   localizeNotationTextEs,
   tryPlayMove,
 } from '../../services/chessRules.ts';
+import {puzzleStart,puzzleStep} from '../../services/puzzleFlow.ts';
 import {getDueReviews} from '../../services/spacedRepetition.ts';
 import {
   SKILL_LABELS,
@@ -66,9 +67,13 @@ export const TrainView: React.FC<TrainViewProps> = ({
   onCompleteReview,
 }) => {
   const [filter, setFilter] = useState<ThemeFilter>('todos');
+  const [difficulty,setDifficulty]=useState('all');
   const [puzzleIdx, setPuzzleIdx] = useState(0);
   const [mode, setMode] = useState<'puzzles' | 'reviews'>('puzzles');
   const [reviewIdx, setReviewIdx] = useState(0);
+  const [reviewSnapshot,setReviewSnapshot]=useState<ReviewItemRecord|null>(null);
+  const [solutionIndex,setSolutionIndex]=useState(0);
+  const [visited,setVisited]=useState<string[]>([]);
   const [showHint, setShowHint] = useState(false);
   const [feedback, setFeedback] = useState<{ok: boolean; text: string} | null>(null);
   const [lastMove, setLastMove] = useState<{from: string; to: string} | null>(null);
@@ -83,19 +88,20 @@ export const TrainView: React.FC<TrainViewProps> = ({
   const dueReviews = useMemo(() => getDueReviews(reviewQueue), [reviewQueue]);
 
   const filteredPuzzles = useMemo(() => {
-    if (filter === 'todos') return allPuzzles;
-    if (filter === 'mate') return allPuzzles.filter((p) => p.skill === 'checkmate');
+    const pool=allPuzzles.filter(p=>difficulty==='all'||(difficulty==='easy'?p.rating<800:difficulty==='medium'?p.rating>=800&&p.rating<1200:p.rating>=1200));
+    if (filter === 'todos') return pool;
+    if (filter === 'mate') return pool.filter((p) => p.skill === 'checkmate');
     if (filter === 'tactica')
-      return allPuzzles.filter((p) => p.skill === 'tactics' || p.skill === 'vision');
+      return pool.filter((p) => p.skill === 'tactics' || p.skill === 'vision');
     if (filter === 'defensa')
-      return allPuzzles.filter(
+      return pool.filter(
         (p) => p.skill === 'threats' || p.skill === 'development' || p.skill === 'safety',
       );
-    return allPuzzles.filter((p) => p.skill === 'endgames');
-  }, [allPuzzles, filter]);
+    return pool.filter((p) => p.skill === 'endgames');
+  }, [allPuzzles, filter,difficulty]);
 
   const currentPuzzle = filteredPuzzles[puzzleIdx % Math.max(1, filteredPuzzles.length)];
-  const currentReview = dueReviews[reviewIdx % Math.max(1, dueReviews.length)];
+  const currentReview = reviewSnapshot??dueReviews[reviewIdx % Math.max(1, dueReviews.length)];
 
   const weakestSkill = useMemo(
     () =>
@@ -105,24 +111,19 @@ export const TrainView: React.FC<TrainViewProps> = ({
     [skillStats],
   );
 
-  const activeFen = useMemo(() => {
-    if (displayFenOverride) return displayFenOverride;
+  const startFen = useMemo(() => {
     if (mode === 'reviews' && currentReview) return currentReview.fen;
-    if (!currentPuzzle) return '8/8/8/8/8/8/8/8 w - - 0 1';
-    if (currentPuzzle.setupMoveUci) {
-      const setup = tryPlayMove(currentPuzzle.fen, currentPuzzle.setupMoveUci);
-      if (setup) return setup.nextFen;
-    }
-    return currentPuzzle.fen;
-  }, [displayFenOverride, mode, currentPuzzle, currentReview]);
-
-  const orientation = activeFen.split(' ')[1] === 'b' ? 'b' : 'w';
+    if (!currentPuzzle) return 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+    return puzzleStart(currentPuzzle)??currentPuzzle.fen;
+  }, [mode, currentPuzzle, currentReview]);
+  const activeFen=displayFenOverride??startFen;
+  const orientation = startFen.split(' ')[1] === 'b' ? 'b' : 'w';
 
   const resetPositionState = () => {
     setShowHint(false);
     setFeedback(null);
     setLastMove(null);
-    setDisplayFenOverride(null);
+    setDisplayFenOverride(null);setSolutionIndex(0);
   };
 
   const handleMove = (move: {from: string; to: string; promotion?: string}) => {
@@ -133,9 +134,10 @@ export const TrainView: React.FC<TrainViewProps> = ({
     setLastMove({from: move.from, to: move.to});
 
     if (mode === 'reviews' && currentReview) {
+      setReviewSnapshot(currentReview);
       const ok =
         played.uci === currentReview.solutionUci.toLowerCase() ||
-        isMoveMateInOne(currentReview.fen, played.uci);
+        (isMoveMateInOne(currentReview.fen,currentReview.solutionUci)&&isMoveMateInOne(currentReview.fen, played.uci));
       setFeedback({
         ok,
         text: ok
@@ -149,25 +151,25 @@ export const TrainView: React.FC<TrainViewProps> = ({
     }
 
     if (!currentPuzzle) return;
-    const expected = currentPuzzle.solutionMovesUci[0]?.toLowerCase();
-    const ok =
-      played.uci === expected ||
-      (Boolean(currentPuzzle.acceptAnyMateInOne) && isMoveMateInOne(activeFen, played.uci));
-
-    setFeedback({
-      ok,
-      text: ok
-        ? currentPuzzle.explanation
-        : `No es la continuación exacta. ${currentPuzzle.explanation}`,
-    });
-    playSound(ok ? 'success' : 'error', soundEnabled);
-    triggerHaptic(ok ? 20 : [30, 30], hapticsEnabled);
-    onSolvePuzzle(currentPuzzle, ok);
+    try{
+      const outcome=puzzleStep(currentPuzzle,activeFen,solutionIndex,played.uci);
+      if(!outcome)return;
+      setDisplayFenOverride(outcome.fen);setLastMove({from:outcome.lastMove.from,to:outcome.lastMove.to});
+      if(outcome.correct&&!outcome.done){setSolutionIndex(outcome.index);setShowHint(false);playSound('move',soundEnabled);return;}
+      const ok=outcome.correct&&outcome.done;
+      setFeedback({ok,text:ok?currentPuzzle.explanation:'No es la continuación exacta. Revisa la amenaza y vuelve a intentarlo.'});
+      playSound(ok?'success':'error',soundEnabled);triggerHaptic(ok?20:[30,30],hapticsEnabled);
+      onSolvePuzzle(currentPuzzle,ok);
+    }catch{setFeedback({ok:false,text:'Este problema tiene una continuación inválida. Pasa al siguiente.'});}
   };
 
   const handleNext = () => {
-    if (mode === 'puzzles') setPuzzleIdx((i) => i + 1);
-    else setReviewIdx((i) => i + 1);
+    if(mode==='puzzles'){
+      const seen=new Set([...visited,currentPuzzle?.id]);
+      setVisited([...seen].filter((x):x is string=>Boolean(x)));
+      const offset=Array.from({length:filteredPuzzles.length},(_,i)=>(puzzleIdx+i+1)%filteredPuzzles.length).find(i=>!seen.has(filteredPuzzles[i]?.id)&&!solvedPuzzleIds.includes(filteredPuzzles[i]?.id));
+      if(offset!==undefined)setPuzzleIdx(offset);else setPuzzleIdx(i=>i+1);
+    }else{setReviewSnapshot(null);setReviewIdx(0);}
     resetPositionState();
   };
 
@@ -188,7 +190,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
           <button
             type="button"
             onClick={() => {
-              setMode('puzzles');
+              setMode('puzzles');setReviewSnapshot(null);
               resetPositionState();
             }}
             className={`min-h-[38px] min-w-0 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold tabular-nums transition sm:px-3.5 ${
@@ -200,7 +202,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
           <button
             type="button"
             onClick={() => {
-              setMode('reviews');
+              setMode('reviews');setReviewSnapshot(null);setReviewIdx(0);
               resetPositionState();
             }}
             className={`min-h-[38px] min-w-0 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold tabular-nums transition sm:px-3.5 ${
@@ -239,6 +241,8 @@ export const TrainView: React.FC<TrainViewProps> = ({
               {label}
             </button>
           ))}
+          <select aria-label="Dificultad de problemas" value={difficulty} onChange={e=>{setDifficulty(e.target.value);setPuzzleIdx(0);resetPositionState();}} className="min-h-[34px] shrink-0 rounded-lg border border-white/10 bg-[#1B2332] px-2 text-xs text-[#E6EBF5]"><option value="all">Todos los niveles</option><option value="easy">Menos de 800</option><option value="medium">800–1199</option><option value="hard">1200 o más</option></select>
+          <span className="shrink-0 text-xs text-[#98A4BA]">{externalPuzzles.length} Lichess · {filteredPuzzles.length} disponibles</span>
           {weakestSkill && (
             <button
               type="button"
@@ -259,7 +263,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
         </div>
       )}
 
-      {mode === 'reviews' && dueReviews.length === 0 ? (
+      {mode === 'reviews' && dueReviews.length === 0 && !reviewSnapshot ? (
         <div className="rounded-2xl border border-[#35C98A]/30 bg-[#1B2332] p-8 text-center">
           <CalendarClock className="mx-auto h-10 w-10 text-[#35C98A]" />
           <h2 className="mt-3 text-lg font-semibold text-[#E6EBF5]">Todo al día</h2>
@@ -294,7 +298,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
               fen={activeFen}
               orientation={orientation}
               allowedColor={orientation}
-              interactive={!feedback}
+              interactive={!feedback&&Boolean(mode==='reviews'?currentReview:currentPuzzle)}
               onMove={handleMove}
               lastMove={lastMove}
               theme={boardTheme}
@@ -314,6 +318,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
                   <span className="font-mono tabular-nums">~{currentPuzzle.rating}</span>
                   <span aria-hidden="true">·</span>
                   <span>{currentPuzzle.source === 'lichess' ? 'Lichess CC0' : 'Academia'}</span>
+                  {currentPuzzle.sourceUrl&&<a href={currentPuzzle.sourceUrl} target="_blank" rel="noreferrer" className="text-[#D4AF37] underline">Partida original</a>}
                   <span aria-hidden="true">·</span>
                   <span>
                     {solvedPuzzleIds.includes(currentPuzzle.id) ? (
@@ -359,7 +364,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
                     ? `Pista: ${currentPuzzle.hint}`
                     : mode === 'reviews' && currentReview
                       ? currentReview.prompt
-                      : `${turnText} · Encuentra la mejor jugada.`,
+                      : `${turnText} · ${solutionIndex>0?'Continúa la combinación.':'Encuentra la mejor jugada.'}`,
               )}
             </div>
 
@@ -375,7 +380,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
                       ? `Pista: ${currentPuzzle.hint}`
                       : mode === 'reviews' && currentReview
                         ? currentReview.prompt
-                        : `${turnText}. Encuentra la mejor jugada táctica en el tablero.`,
+                        : `${turnText}. ${solutionIndex>0?'Continúa la combinación.':'Encuentra la mejor jugada táctica en el tablero.'}`,
                 )}
               />
             </div>
@@ -393,7 +398,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
                 </button>
               )}
 
-              {feedback && !feedback.ok && (
+              {feedback && !feedback.ok && mode==='puzzles' && (
                 <button
                   type="button"
                   onClick={resetPositionState}

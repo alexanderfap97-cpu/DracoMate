@@ -97,6 +97,7 @@ export class StockfishClient {
 
           if (line === 'readyok' && uciOk && this.status.state === 'loading') {
             clearTimeout(timeout);
+            if(!this.status.engineVersion?.startsWith('19')){const msg='El motor no es Stockfish 19.';this.terminateInternal();this.setStatus({state:'error',errorMessage:msg});reject(new Error(msg));return;}
             this.setStatus({state: 'ready', errorMessage: null});
             resolve();
             return;
@@ -180,7 +181,8 @@ export class StockfishClient {
             const ordered = [matching, ...results.filter((r) => r !== matching)];
             results.splice(0, results.length, ...ordered);
           } else {
-            results[0] = {...results[0], bestMoveUci: bestMove};
+            current.reject(new Error('La evaluación del motor no coincide con su mejor jugada.'));
+            this.setStatus({state:'ready'});return;
           }
         }
       }
@@ -210,16 +212,18 @@ export class StockfishClient {
         throw new Error('Análisis cancelado');
       }
       await this.init();
+      if(options.signal?.aborted)throw new Error('Análisis cancelado');
       if (!this.worker) throw new Error('Stockfish 19 no está disponible.');
 
-      const multiPv = Math.max(1, Math.min(5, options.multiPv ?? 1));
+      const multiPv = Math.max(1, Math.min(16, options.multiPv ?? 1));
       const depth = options.depth ?? 10;
       const movetimeMs = options.movetimeMs ?? 1500;
 
       return new Promise<EngineEvaluation[]>((resolve, reject) => {
         const timer = setTimeout(() => {
-          if (this.worker && this.pendingSearch) {
-            this.worker.postMessage('stop');
+          if (this.pendingSearch) {
+            this.terminateInternal();
+            this.setStatus({state:'error',errorMessage:'Stockfish no respondió a tiempo. Reintenta.'});
           }
         }, movetimeMs + 8000);
 
@@ -235,7 +239,7 @@ export class StockfishClient {
         this.pendingSearch = {
           resolve: (res) => {
             options.signal?.removeEventListener('abort', onAbort);
-            resolve(res);
+            if(options.signal?.aborted)reject(new Error('Análisis cancelado'));else resolve(res);
           },
           reject: (err) => {
             options.signal?.removeEventListener('abort', onAbort);

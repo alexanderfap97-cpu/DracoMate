@@ -105,6 +105,12 @@ export const PlayView: React.FC<PlayViewProps> = ({
   const [showHintManual, setShowHintManual] = useState(false);
 
   const thinkingRef = useRef(false);
+  const turnAbort=useRef<AbortController|null>(null);
+  const cancelTurn=()=>{turnAbort.current?.abort();turnAbort.current=null;thinkingRef.current=false;};
+  useEffect(()=>()=>{turnAbort.current?.abort();thinkingRef.current=false;},[]);
+  type GameContext={opponentType:'bot'|'stockfish';opponentId:string;opponentName:string;opponentRating:number;playerColor:PieceColor;depth:number};
+  const gameContext:GameContext={opponentType,opponentId:opponentType==='bot'?selectedBot.id:'stockfish-19',opponentName,opponentRating,playerColor,depth:freeDepth};
+  const savePosition=(ctx:GameContext,currentFen:string,currentMoves:string[])=>onSaveActiveGame({id:'current',opponentType:ctx.opponentType,opponentId:ctx.opponentId,opponentName:ctx.opponentName,opponentRating:ctx.opponentRating,stockfishDepth:ctx.depth,playerColor:ctx.playerColor,fen:currentFen,pgn:buildPgnFromMoves(currentMoves),movesSan:currentMoves,startedAt:activeGame?.startedAt??Date.now(),updatedAt:Date.now()});
   const botBadEvalStreakRef = useRef(0);
 
   useEffect(() => {
@@ -120,22 +126,23 @@ export const PlayView: React.FC<PlayViewProps> = ({
       finalMoves: string[],
       result: SavedGameRecord['result'],
       termination: string,
+      ctx:GameContext=gameContext,
     ) => {
       const id = `game-${Date.now()}`;
       const record: SavedGameRecord = {
         id,
         createdAt: Date.now(),
         updatedAt: Date.now(),
-        opponentType,
-        opponentId: opponentType === 'bot' ? selectedBot.id : 'stockfish-19',
-        opponentName,
-        opponentRating,
-        playerColor,
+        opponentType:ctx.opponentType,
+        opponentId:ctx.opponentId,
+        opponentName:ctx.opponentName,
+        opponentRating:ctx.opponentRating,
+        playerColor:ctx.playerColor,
         result,
         termination,
         pgn: buildPgnFromMoves(finalMoves, {
-          White: playerColor === 'w' ? 'Jugador' : opponentName,
-          Black: playerColor === 'b' ? 'Jugador' : opponentName,
+          White: ctx.playerColor === 'w' ? 'Jugador' : ctx.opponentName,
+          Black: ctx.playerColor === 'b' ? 'Jugador' : ctx.opponentName,
           Result: result,
         }),
         movesSan: finalMoves,
@@ -146,23 +153,25 @@ export const PlayView: React.FC<PlayViewProps> = ({
       setGameState('GAME_OVER');
       onSaveActiveGame(null);
       const won =
-        (playerColor === 'w' && result === '1-0') || (playerColor === 'b' && result === '0-1');
+        (ctx.playerColor === 'w' && result === '1-0') || (ctx.playerColor === 'b' && result === '0-1');
       if (won) playSound('victory', soundEnabled);
       onFinishGame(record, won);
     },
-    [opponentName, opponentRating, opponentType, playerColor, selectedBot.id, onSaveActiveGame, onFinishGame, soundEnabled],
+    [opponentName, opponentRating, opponentType, playerColor, selectedBot.id, freeDepth, onSaveActiveGame, onFinishGame, soundEnabled],
   );
 
   const runEngineTurn = useCallback(
-    async (currentFen: string, currentMoves: string[], activeBot: BotProfile | null, depth: number) => {
+    async (currentFen: string, currentMoves: string[], activeBot: BotProfile | null, depth: number,ctx:GameContext=gameContext) => {
       if (thinkingRef.current) return;
-      const status = inspectGameStatus(currentFen);
+      const status = inspectGameStatus(currentFen,buildPgnFromMoves(currentMoves));
       if (status.isGameOver) {
-        persistFinalGame(currentFen, currentMoves, status.result, status.terminationEs);
+        persistFinalGame(currentFen, currentMoves, status.result, status.terminationEs,ctx);
         return;
       }
 
       thinkingRef.current = true;
+      const abort=new AbortController();turnAbort.current=abort;
+      savePosition(ctx,currentFen,currentMoves);
       setGameState('ENGINE_THINKING');
       setEngineError(null);
 
@@ -171,8 +180,9 @@ export const PlayView: React.FC<PlayViewProps> = ({
           fen: currentFen,
           depth: activeBot ? activeBot.searchDepth : depth,
           movetimeMs: activeBot ? activeBot.moveTimeMs : 950,
-          multiPv: activeBot ? activeBot.multiPvCount : 1,
+          multiPv: activeBot ? activeBot.multiPvCount : 1,signal:abort.signal,
         });
+        if(abort.signal.aborted||turnAbort.current!==abort)return;
 
         let chosenUci: string | null = null;
         let wasMistake = false;
@@ -190,8 +200,8 @@ export const PlayView: React.FC<PlayViewProps> = ({
             persistFinalGame(
               currentFen,
               currentMoves,
-              playerColor === 'w' ? '1-0' : '0-1',
-              `${activeBot.name} abandonó la partida`,
+              ctx.playerColor === 'w' ? '1-0' : '0-1',
+              `${activeBot.name} abandonó la partida`,ctx,
             );
             return;
           }
@@ -232,47 +242,37 @@ export const PlayView: React.FC<PlayViewProps> = ({
         if (afterStatus.isGameOver) {
           if (activeBot) {
             const botWon =
-              (playerColor === 'w' && afterStatus.result === '0-1') ||
-              (playerColor === 'b' && afterStatus.result === '1-0');
+              (ctx.playerColor === 'w' && afterStatus.result === '0-1') ||
+              (ctx.playerColor === 'b' && afterStatus.result === '1-0');
             setDialogue(pickDialogue(botWon ? activeBot.dialogues.win : activeBot.dialogues.lose));
           }
-          persistFinalGame(played.nextFen, nextMoves, afterStatus.result, afterStatus.terminationEs);
+          persistFinalGame(played.nextFen, nextMoves, afterStatus.result, afterStatus.terminationEs,ctx);
         } else {
           setGameState('PLAYING');
-          onSaveActiveGame({
-            id: 'current',
-            opponentType: activeBot ? 'bot' : 'stockfish',
-            opponentId: activeBot?.id,
-            opponentName: activeBot ? activeBot.name : `Stockfish 19 (Nivel ${depth})`,
-            opponentRating: activeBot ? activeBot.estimatedRating : 1600 + depth * 120,
-            stockfishDepth: depth,
-            playerColor,
-            fen: played.nextFen,
-            pgn: buildPgnFromMoves(nextMoves),
-            movesSan: nextMoves,
-            startedAt: Date.now(),
-            updatedAt: Date.now(),
-          });
+          savePosition(ctx,played.nextFen,nextMoves);
         }
       } catch (err) {
+        if(abort.signal.aborted||turnAbort.current!==abort)return;
         const msg = err instanceof Error ? err.message : 'Error al ejecutar Stockfish 19.';
         setEngineError(msg);
         setGameState('ENGINE_ERROR');
       } finally {
-        thinkingRef.current = false;
+        if(turnAbort.current===abort){thinkingRef.current=false;turnAbort.current=null;}
       }
     },
-    [onSaveActiveGame, persistFinalGame, playerColor, soundEnabled],
+    [onSaveActiveGame, persistFinalGame, playerColor, soundEnabled,opponentType,opponentName,opponentRating,selectedBot.id,freeDepth,activeGame?.startedAt],
   );
 
   const startNewGame = (type: 'bot' | 'stockfish', bot?: BotProfile) => {
+    cancelTurn();
     stockfishClient.newGame();
     botBadEvalStreakRef.current = 0;
     const chosenBot = bot ?? selectedBot;
+    const ctx:GameContext={opponentType:type,opponentId:type==='bot'?chosenBot.id:'stockfish-19',opponentName:type==='bot'?chosenBot.name:`Stockfish 19 · Profundidad ${freeDepth}`,opponentRating:type==='bot'?chosenBot.estimatedRating:0,playerColor,depth:freeDepth};
     setSelectedBot(chosenBot);
     setOpponentType(type);
     setOpponentName(type === 'bot' ? chosenBot.name : `Stockfish 19 · Profundidad ${freeDepth}`);
-    setOpponentRating(type === 'bot' ? chosenBot.estimatedRating : 1600 + freeDepth * 120);
+    setOpponentRating(ctx.opponentRating);
     setOrientation(playerColor);
     setFen(START_FEN);
     setMovesSan([]);
@@ -287,14 +287,16 @@ export const PlayView: React.FC<PlayViewProps> = ({
     );
 
     if (playerColor === 'b') {
-      runEngineTurn(START_FEN, [], type === 'bot' ? chosenBot : null, freeDepth);
+      runEngineTurn(START_FEN, [], type === 'bot' ? chosenBot : null, freeDepth,ctx);
     } else {
-      setGameState('PLAYING');
+      savePosition(ctx,START_FEN,[]);setGameState('PLAYING');
     }
   };
 
   const resumeSavedGame = () => {
     if (!activeGame) return;
+    cancelTurn();
+    const ctx:GameContext={opponentType:activeGame.opponentType,opponentId:activeGame.opponentId??'stockfish-19',opponentName:activeGame.opponentName,opponentRating:activeGame.opponentRating,playerColor:activeGame.playerColor,depth:activeGame.stockfishDepth};
     const matchedBot =
       activeGame.opponentType === 'bot'
         ? ACADEMY_BOTS.find((b) => b.id === activeGame.opponentId) ?? ACADEMY_BOTS[0]
@@ -314,14 +316,14 @@ export const PlayView: React.FC<PlayViewProps> = ({
     setDialogue('Partida reanudada desde tu guardado local.');
     const st = inspectGameStatus(activeGame.fen);
     if (st.turn !== activeGame.playerColor && !st.isGameOver) {
-      runEngineTurn(activeGame.fen, activeGame.movesSan, matchedBot, activeGame.stockfishDepth);
+      runEngineTurn(activeGame.fen, activeGame.movesSan, matchedBot, activeGame.stockfishDepth,ctx);
     } else {
       setGameState('PLAYING');
     }
   };
 
   const handlePlayerMove = (move: {from: string; to: string; promotion?: string}) => {
-    if (gameState !== 'PLAYING') return;
+    if (gameState !== 'PLAYING'||thinkingRef.current||inspectGameStatus(fen).turn!==playerColor) return;
     const played = tryPlayMove(fen, move);
     if (!played) return;
     const nextMoves = [...movesSan, played.move.san];
@@ -349,19 +351,18 @@ export const PlayView: React.FC<PlayViewProps> = ({
   };
 
   const handleOfferDraw = async () => {
-    if (gameState !== 'PLAYING') return;
-    try {
-      const evals = await stockfishClient.analyze({fen, depth: 5, movetimeMs: 450, multiPv: 1});
-      const accepted = shouldBotAcceptDraw(selectedBot, evals[0] ?? null);
-      if (accepted) {
-        setDialogue('Acepto las tablas. ¡Buen combate!');
-        persistFinalGame(fen, movesSan, '1/2-1/2', 'Tablas por mutuo acuerdo');
-      } else {
-        setDialogue('Prefiero seguir luchando en esta posición.');
-      }
-    } catch {
-      setDialogue('No se pudo consultar al motor en este instante.');
-    }
+    if(gameState!=='PLAYING'||thinkingRef.current||opponentType!=='bot')return;
+    const abort=new AbortController(); turnAbort.current=abort;thinkingRef.current=true;setGameState('ENGINE_THINKING');
+    try{
+      const evals=await stockfishClient.analyze({fen,depth:7,movetimeMs:450,multiPv:1,signal:abort.signal});
+      if(abort.signal.aborted||turnAbort.current!==abort)return;
+      const ev=evals[0];
+      const botEval=ev?{...ev,scoreCp:ev.scoreCp===null?null:-ev.scoreCp,mateIn:ev.mateIn===null?null:-ev.mateIn}:null;
+      if(shouldBotAcceptDraw(selectedBot,botEval)){
+        setDialogue('Acepto las tablas. ¡Buen combate!');persistFinalGame(fen,movesSan,'1/2-1/2','Tablas por mutuo acuerdo');
+      } else {setDialogue('Prefiero seguir luchando en esta posición.');setGameState('PLAYING');}
+    }catch{if(!abort.signal.aborted){setDialogue('No se pudo consultar al motor en este instante.');setGameState('PLAYING');}}
+    finally{if(turnAbort.current===abort){thinkingRef.current=false;turnAbort.current=null;}}
   };
 
   const handleResign = () => {
@@ -443,7 +444,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
           <button
             type="button"
             onClick={() => {
-              stockfishClient.stop();
+              cancelTurn();
               setGameState('SETUP');
             }}
             className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-lg border border-white/10 bg-[#1B2332] px-3 text-xs font-medium text-[#E6EBF5]"
@@ -879,6 +880,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
         </div>
       )}
 
+      {mode === 'bots' && <p className="text-xs text-[#98A4BA]">Fuerza objetivo orientativa; no equivale a Elo oficial de Chess.com. Los rivales tienen distinta búsqueda, tolerancia de errores y personalidad.</p>}
       {mode === 'bots' && (
         <div className="grid min-w-0 grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3.5 lg:grid-cols-4">
           {ACADEMY_BOTS.map((bot) => (
@@ -892,7 +894,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
                 <div className="shrink-0 sm:flex sm:items-start sm:justify-between sm:gap-2">
                   <BotAvatar bot={bot} size="md" />
                   <span className="hidden font-mono text-xs tabular-nums text-[#D4AF37] sm:inline">
-                    {bot.estimatedRating}
+                    ≈{bot.estimatedRating}
                   </span>
                 </div>
                 <div className="min-w-0 flex-1 sm:mt-3">
@@ -901,7 +903,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
                       {bot.name}
                     </h3>
                     <span className="shrink-0 font-mono text-xs tabular-nums text-[#D4AF37] sm:hidden">
-                      {bot.estimatedRating}
+                      ≈{bot.estimatedRating}
                     </span>
                   </div>
                   <div className="truncate text-xs text-[#98A4BA]">

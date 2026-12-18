@@ -101,7 +101,8 @@ export function classifyMoveByCpLoss(
 }
 
 export const CLASSIFICATION_LABELS_ES: Record<MoveClassification, string> = {
-  best: 'Mejor',
+  brilliant: 'Brillante', great: 'Gran jugada', excellent: 'Excelente', book: 'Teoría', miss: 'Ocasión perdida',
+  best: 'Mejor jugada',
   good: 'Buena',
   inaccuracy: 'Imprecisión',
   mistake: 'Error',
@@ -109,6 +110,7 @@ export const CLASSIFICATION_LABELS_ES: Record<MoveClassification, string> = {
 };
 
 export const CLASSIFICATION_SYMBOLS: Record<MoveClassification, string> = {
+  brilliant: '!!', great: '!', excellent: '✓', book: '◈', miss: '×',
   best: '★',
   good: '✓',
   inaccuracy: '?!',

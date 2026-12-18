@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {
   BookmarkPlus,
   CheckCircle2,
@@ -15,6 +15,8 @@ import {
   Sparkles,
   Upload,
 } from 'lucide-react';
+import {GameReviewSummary} from './GameReviewSummary.tsx';
+import {assessMove, knownBookPrefix, REVIEW_VERSION, terminalEvaluation} from '../../services/gameReview.ts';
 import {BoardEditor} from '../../components/chess/BoardEditor.tsx';
 import {ChessBoard} from '../../components/chess/ChessBoard.tsx';
 import {EvalBar} from '../../components/chess/EvalBar.tsx';
@@ -29,11 +31,12 @@ import {
 import {
   CLASSIFICATION_LABELS_ES,
   CLASSIFICATION_SYMBOLS,
-  classifyMoveByCpLoss,
   explainPlayedMoveContext,
 } from '../../services/pedagogy.ts';
 import type {
   AnalyzedMove,
+  EngineEvaluation,
+  MoveClassification,
   BoardArrow,
   BoardThemeDefinition,
   SavedGameRecord,
@@ -57,6 +60,7 @@ interface AnalyzeViewProps {
 function evalLabel(cp: number | null, mate: number | null): string {
   if (mate !== null) return mate > 0 ? `+M${mate}` : `-M${Math.abs(mate)}`;
   if (cp === null) return '—';
+  if (Math.abs(cp)>=9900) return cp>0?'Mate blancas':'Mate negras';
   const pawns = (cp / 100).toFixed(2);
   return cp > 0 ? `+${pawns}` : pawns;
 }
@@ -83,6 +87,9 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
   const [fenError, setFenError] = useState<string | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [analysisProgress, setAnalysisProgress] = useState(0);
+  const [deepReview,setDeepReview]=useState(false);
+  const analysisAbort=useRef<AbortController|null>(null);
+  useEffect(()=>()=>analysisAbort.current?.abort(),[]);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [liveBestArrow, setLiveBestArrow] = useState<BoardArrow | null>(null);
   const [liveEvalCp, setLiveEvalCp] = useState<number | null>(null);
@@ -109,6 +116,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
   }, [activeGame]);
 
   useEffect(() => {
+    analysisAbort.current?.abort();
     setPly(0);
     setLiveBestArrow(null);
     setLiveEvalCp(null);
@@ -148,46 +156,50 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
   const criticalMoments = useMemo(() => {
     if (!activeGame?.analyzedMoves) return [];
     return activeGame.analyzedMoves.filter(
-      (m) => m.classification === 'blunder' || m.classification === 'mistake' || m.classification === 'inaccuracy',
+      (m) => m.classification === 'blunder' || m.classification === 'mistake' || m.classification === 'inaccuracy' || m.classification === 'miss',
     );
   }, [activeGame?.analyzedMoves]);
 
-  const evalBarCp =
-    liveEvalCp !== null ? liveEvalCp : (currentAnalyzedMove?.evalAfterCp ?? null);
-  const evalBarMate =
-    liveEvalMate !== null ? liveEvalMate : (currentAnalyzedMove?.mateAfter ?? null);
+  const liveAvailable=liveEvalText!==null;
+  const historical=subMode==='history'&&!variationMode;
+  const evalBarCp=liveAvailable?liveEvalCp:historical?(currentAnalyzedMove?.evalAfterCp??(ply===0?activeGame?.analyzedMoves?.[0]?.evalBeforeCp??null:null)):null;
+  const evalBarMate=liveAvailable?liveEvalMate:historical?(currentAnalyzedMove?.mateAfter??(ply===0?activeGame?.analyzedMoves?.[0]?.mateBefore??null:null)):null;
 
   const arrows = useMemo<BoardArrow[]>(() => {
     if (variationMode) return liveBestArrow ? [liveBestArrow] : [];
     if (liveBestArrow) return [liveBestArrow];
-    if (currentAnalyzedMove?.bestMoveUci && currentAnalyzedMove.bestMoveUci.length >= 4) {
+    const nextMove=activeGame?.analyzedMoves?.find(m=>m.ply===ply);
+    if (subMode==='history' && nextMove?.bestMoveUci && tryPlayMove(currentFen,nextMove.bestMoveUci)) {
       return [
         {
-          from: currentAnalyzedMove.bestMoveUci.slice(0, 2),
-          to: currentAnalyzedMove.bestMoveUci.slice(2, 4),
+          from: nextMove.bestMoveUci.slice(0, 2),
+          to: nextMove.bestMoveUci.slice(2, 4),
           color: 'emerald',
         },
       ];
     }
     return [];
-  }, [currentAnalyzedMove, liveBestArrow, variationMode]);
+  }, [activeGame?.analyzedMoves, ply, subMode, currentFen, liveBestArrow, variationMode]);
 
   const handleAnalyzeSinglePosition = async (fenOverride?: string) => {
     const targetFen = fenOverride ?? currentFen;
+    const abort=new AbortController(); analysisAbort.current?.abort(); analysisAbort.current=abort;
     setAnalyzing(true);
     setAnalysisError(null);
     try {
-      const evals = await stockfishClient.analyze({
+      const terminal=terminalEvaluation(targetFen);
+      const evals = terminal?[terminal]:await stockfishClient.analyze({
         fen: targetFen,
         depth: 10,
         movetimeMs: 1200,
-        multiPv: 1,
+        multiPv: 1, signal:abort.signal,
       });
+      if(abort.signal.aborted)return;
       const top = evals[0];
       if (!top) throw new Error('Stockfish no devolvió evaluación.');
       const sideSign = targetFen.split(' ')[1] === 'b' ? -1 : 1;
-      const whiteCp = top.scoreCp !== null ? top.scoreCp * sideSign : null;
-      const whiteMate = top.mateIn !== null ? top.mateIn * sideSign : null;
+      const whiteCp = top.mateIn===0?-10000*sideSign:top.scoreCp !== null ? top.scoreCp * sideSign : null;
+      const whiteMate = top.mateIn === 0 ? null : top.mateIn !== null ? top.mateIn * sideSign : null;
       setLiveEvalCp(whiteCp);
       setLiveEvalMate(whiteMate);
       setLiveEvalText(evalLabel(whiteCp, whiteMate));
@@ -199,105 +211,46 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
         });
       }
     } catch (e) {
-      setAnalysisError(e instanceof Error ? e.message : 'Error ejecutando Stockfish 19.');
+      if(!abort.signal.aborted)setAnalysisError(e instanceof Error ? e.message : 'Error ejecutando Stockfish 19.');
     } finally {
-      setAnalyzing(false);
+      if(analysisAbort.current===abort){setAnalyzing(false);analysisAbort.current=null;}
     }
   };
 
   const handleFullGameAnalysis = async () => {
-    if (!activeGame || parsedGame.movesUci.length === 0) return;
-    setAnalyzing(true);
-    setAnalysisError(null);
-    setAnalysisProgress(0);
-    setLiveBestArrow(null);
-    setLiveEvalCp(null);
-    setLiveEvalMate(null);
-    const results: AnalyzedMove[] = [];
-
-    try {
-      for (let i = 0; i < parsedGame.movesUci.length; i++) {
-        const fenBefore = parsedGame.fens[i];
-        const fenAfter = parsedGame.fens[i + 1];
-        const color = fenBefore.split(' ')[1] === 'b' ? 'b' : 'w';
-        const sign = color === 'w' ? 1 : -1;
-
-        const beforeEvals = await stockfishClient.analyze({
-          fen: fenBefore,
-          depth: 6,
-          movetimeMs: 420,
-          multiPv: 1,
-        });
-        const topBefore = beforeEvals[0];
-        const bestUci = topBefore?.bestMoveUci ?? null;
-        const bestSan = bestUci ? tryPlayMove(fenBefore, bestUci)?.move.san ?? null : null;
-        const evalBeforeMover =
-          topBefore?.scoreCp !== null && topBefore?.scoreCp !== undefined
-            ? topBefore.scoreCp
-            : topBefore?.mateIn
-              ? topBefore.mateIn > 0
-                ? 10000
-                : -10000
-              : 0;
-
-        const afterEvals = await stockfishClient.analyze({
-          fen: fenAfter,
-          depth: 6,
-          movetimeMs: 360,
-          multiPv: 1,
-        });
-        const topAfter = afterEvals[0];
-        const evalAfterMover =
-          topAfter?.scoreCp !== null && topAfter?.scoreCp !== undefined
-            ? -topAfter.scoreCp
-            : topAfter?.mateIn
-              ? topAfter.mateIn > 0
-                ? -10000
-                : 10000
-              : 0;
-
-        const cpLoss = Math.max(0, evalBeforeMover - evalAfterMover);
-        const classification = classifyMoveByCpLoss(
-          cpLoss,
-          Boolean(topBefore?.mateIn && topBefore.mateIn < 0),
-          Boolean(topAfter?.mateIn && topAfter.mateIn > 0),
-        );
-
-        const whiteBeforeCp = topBefore?.scoreCp !== null && topBefore?.scoreCp !== undefined ? topBefore.scoreCp * sign : null;
-        const whiteAfterCp = topAfter?.scoreCp !== null && topAfter?.scoreCp !== undefined ? -topAfter.scoreCp * sign : null;
-
-        results.push({
-          ply: i,
-          san: parsedGame.movesSan[i],
-          uci: parsedGame.movesUci[i],
-          fenBefore,
-          fenAfter,
-          color,
-          evalBeforeCp: whiteBeforeCp,
-          evalAfterCp: whiteAfterCp,
-          mateBefore: topBefore?.mateIn !== null && topBefore?.mateIn !== undefined ? topBefore.mateIn * sign : null,
-          mateAfter: topAfter?.mateIn !== null && topAfter?.mateIn !== undefined ? -topAfter.mateIn * sign : null,
-          bestMoveUci: bestUci,
-          bestMoveSan: bestSan,
-          cpLoss,
-          classification,
-          pedagogicalNote: explainPlayedMoveContext(
-            fenBefore,
-            parsedGame.movesUci[i],
-            bestUci,
-            cpLoss,
-            topAfter?.mateIn ? -topAfter.mateIn : null,
-          ),
-        });
-
-        setAnalysisProgress(Math.round(((i + 1) / parsedGame.movesUci.length) * 100));
+    if (!activeGame || parsedGame.movesUci.length === 0 || analyzing) return;
+    const abort=new AbortController(); analysisAbort.current?.abort(); analysisAbort.current=abort;
+    setAnalyzing(true); setAnalysisError(null); setAnalysisProgress(0);
+    setLiveBestArrow(null); setLiveEvalCp(null); setLiveEvalMate(null); setLiveEvalText(null);
+    const results:AnalyzedMove[]=[];
+    const depth=deepReview?14:10, time=deepReview?800:320;
+    const evaluate=async(fen:string):Promise<EngineEvaluation[]>=>{
+      const terminal=terminalEvaluation(fen);
+      if(terminal)return [terminal];
+      const ev=await stockfishClient.analyze({fen,depth,movetimeMs:time,multiPv:2,signal:abort.signal});
+      if(!ev[0]||(ev[0].scoreCp===null&&ev[0].mateIn===null))throw new Error('Evaluación incompleta. Reintenta el análisis.');
+      return ev;
+    };
+    try{
+      let before=await evaluate(parsedGame.fens[0]);
+      for(let i=0;i<parsedGame.movesUci.length;i++){
+        if(abort.signal.aborted)throw new Error('Análisis cancelado.');
+        const fenBefore=parsedGame.fens[i],fenAfter=parsedGame.fens[i+1];
+        const uci=parsedGame.movesUci[i], color=fenBefore.split(' ')[1] as 'w'|'b';
+        const after=await evaluate(fenAfter), best=before[0];
+        const rating=assessMove({fenBefore,fenAfter,uci,before,after:after[0],book:knownBookPrefix(parsedGame.movesUci.slice(0,i+1))});
+        const bestSan=tryPlayMove(fenBefore,best.bestMoveUci)?.move.san??null;
+        results.push({ply:i,san:parsedGame.movesSan[i],uci,fenBefore,fenAfter,color,
+          evalBeforeCp:rating.whiteBeforeCp,evalAfterCp:rating.whiteAfterCp,mateBefore:rating.whiteBeforeMate,mateAfter:rating.whiteAfterMate,
+          bestMoveUci:best.bestMoveUci,bestMoveSan:bestSan,cpLoss:rating.loss,classification:rating.classification,
+          accuracy:rating.accuracy,reviewVersion:REVIEW_VERSION,depth:best.depth,bestLine:best.pv,
+          pedagogicalNote:explainPlayedMoveContext(fenBefore,uci,best.bestMoveUci,rating.loss,after[0].mateIn===null?null:-after[0].mateIn)});
+        before=after;
+        setAnalysisProgress(Math.round((i+1)/parsedGame.movesUci.length*100));
       }
-      onSaveAnalysis(activeGame.id, results);
-    } catch (e) {
-      setAnalysisError(e instanceof Error ? e.message : 'Error durante el análisis con Stockfish 19.');
-    } finally {
-      setAnalyzing(false);
-    }
+      if(!abort.signal.aborted)onSaveAnalysis(activeGame.id,results);
+    }catch(e){if(!abort.signal.aborted)setAnalysisError(e instanceof Error?e.message:'Error durante el análisis.');}
+    finally{if(analysisAbort.current===abort){setAnalyzing(false); analysisAbort.current=null;}}
   };
 
   const handleImportPgn = () => {
@@ -316,7 +269,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
       opponentName: 'Partida importada',
       opponentRating: 0,
       playerColor: 'w',
-      result: '*',
+      result: parsed.result ?? '*',
       termination: 'Importada desde PGN',
       pgn: pgnInput.trim(),
       movesSan: parsed.movesSan,
@@ -404,7 +357,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
               type="button"
               onClick={() => {
                 setSubMode(key);
-                setLiveBestArrow(null);
+                analysisAbort.current?.abort(); setLiveBestArrow(null); setLiveEvalCp(null);setLiveEvalMate(null);setLiveEvalText(null);
               }}
               className={`inline-flex min-h-[40px] min-w-0 items-center justify-center whitespace-nowrap rounded-lg px-1.5 text-[11px] font-semibold transition sm:px-3 sm:text-xs ${
                 subMode === key ? 'bg-[#D4AF37] text-[#10141D]' : 'text-[#98A4BA] hover:text-white'
@@ -461,11 +414,11 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
         <div className="grid min-w-0 grid-cols-1 gap-4 sm:gap-5 md:grid-cols-[minmax(0,420px)_1fr] md:items-start lg:grid-cols-[minmax(0,488px)_1fr]">
           <div className="mx-auto w-full min-w-0 max-w-[min(100%,calc(100dvh-230px),488px)] space-y-2">
             <div className="md:hidden">
-              <EvalBar cp={evalBarCp} mateIn={evalBarMate} layout="horizontal" />
+              <EvalBar cp={evalBarCp} mateIn={evalBarMate} layout="horizontal" orientation={orientation} />
             </div>
             <div className="flex items-stretch gap-2">
               <div className="hidden md:block">
-                <EvalBar cp={evalBarCp} mateIn={evalBarMate} layout="vertical" />
+                <EvalBar cp={evalBarCp} mateIn={evalBarMate} layout="vertical" orientation={orientation} />
               </div>
               <div className="min-w-0 flex-1">
                 <ChessBoard
@@ -534,11 +487,11 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
         <div className="grid min-w-0 grid-cols-1 gap-3 sm:gap-5 md:grid-cols-[minmax(0,420px)_1fr] md:items-start lg:grid-cols-[minmax(0,488px)_1fr]">
           <div className="mx-auto w-full min-w-0 max-w-[min(100%,calc(100dvh-285px),488px)] space-y-2 md:max-w-[min(100%,calc(100dvh-220px),488px)] md:space-y-3">
             <div className="md:hidden">
-              <EvalBar cp={evalBarCp} mateIn={evalBarMate} layout="horizontal" />
+              <EvalBar cp={evalBarCp} mateIn={evalBarMate} layout="horizontal" orientation={orientation} />
             </div>
             <div className="flex items-stretch gap-2">
               <div className="hidden md:block">
-                <EvalBar cp={evalBarCp} mateIn={evalBarMate} layout="vertical" />
+                <EvalBar cp={evalBarCp} mateIn={evalBarMate} layout="vertical" orientation={orientation} />
               </div>
               <div className="min-w-0 flex-1">
                 <ChessBoard
@@ -706,6 +659,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                   <select
                     id="game-select"
                     value={activeGame?.id ?? ''}
+                    disabled={analyzing}
                     onChange={(e) => onSelectGame(e.target.value)}
                     className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#151B27] px-3 py-2 text-sm text-[#E6EBF5]"
                   >
@@ -744,9 +698,14 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                       PGN
                     </button>
                   </div>
+                  <div className="mt-2 flex items-center justify-between gap-2 text-xs text-[#98A4BA]">
+                    <label className="flex items-center gap-2"><input type="checkbox" checked={deepReview} disabled={analyzing} onChange={e=>setDeepReview(e.target.checked)}/> Análisis profundo (más lento)</label>
+                    {analyzing&&<button type="button" onClick={()=>analysisAbort.current?.abort()} className="rounded-lg border border-white/15 px-2 py-1.5">Cancelar</button>}
+                  </div>
                   {analysisError && <p className="mt-2 text-xs text-[#EF4444]">{analysisError}</p>}
                 </div>
 
+                {activeGame && <GameReviewSummary game={activeGame} total={parsedGame.movesUci.length} onCategory={(category:MoveClassification,color)=>{const m=activeGame.analyzedMoves?.find(m=>m.classification===category&&m.color===color&&m.ply>=ply);const first=m??activeGame.analyzedMoves?.find(m=>m.classification===category&&m.color===color);if(first)jumpToPly(first.ply+1);}}/>}
                 {/* Real eval chart (only rendered when Stockfish actually ran!) */}
                 {evalGraphPoints && (
                   <div className="rounded-xl border border-white/10 bg-[#1B2332] p-3">
@@ -812,6 +771,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                         {localizeNotationTextEs(currentAnalyzedMove.pedagogicalNote)}
                       </p>
                     )}
+                    {currentAnalyzedMove.bestLine && currentAnalyzedMove.bestLine.length>0 && <button type="button" className="mt-2 rounded-lg border border-white/15 p-2 text-xs text-[#D4AF37]" onClick={()=>{setVariationMode(true);setVariationFen(currentAnalyzedMove.fenBefore);setVariationMoves([]);setVariationLastMove(null); const best=currentAnalyzedMove.bestMoveUci;setLiveBestArrow(best?{from:best.slice(0,2),to:best.slice(2,4),color:'emerald'}:null);setLiveEvalCp(null);setLiveEvalMate(null);setLiveEvalText(null);}}>Explorar mejor continuación · profundidad {currentAnalyzedMove.depth}</button>}
                     {currentAnalyzedMove.bestMoveSan && currentAnalyzedMove.bestMoveSan !== currentAnalyzedMove.san && (
                       <p className="mt-1 text-xs text-[#35C98A]">
                         Alternativa del motor: {formatSanEs(currentAnalyzedMove.bestMoveSan)}
@@ -820,7 +780,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
 
                     {(currentAnalyzedMove.classification === 'mistake' ||
                       currentAnalyzedMove.classification === 'blunder' ||
-                      currentAnalyzedMove.classification === 'inaccuracy') && (
+                      currentAnalyzedMove.classification === 'inaccuracy' || currentAnalyzedMove.classification === 'miss') && (
                       <div className="mt-3 grid grid-cols-1 gap-2 border-t border-white/8 pt-3 sm:flex sm:flex-wrap">
                         <button
                           type="button"

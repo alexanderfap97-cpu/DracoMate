@@ -12,7 +12,7 @@ import type {
 } from '../types/index.ts';
 
 const DB_NAME = 'dracomate_academy_db';
-const BACKUP_SCHEMA_VERSION = 1;
+const BACKUP_SCHEMA_VERSION = 2;
 
 export class DracoMateDB extends Dexie {
   profile!: EntityTable<UserProfileRecord, 'id'>;
@@ -113,6 +113,7 @@ export async function updateSkillStat(
   skill: SkillKey,
   wasCorrect: boolean,
 ): Promise<SkillProgress> {
+  return db.transaction('rw',db.skillStats,async()=>{
   const prev = (await db.skillStats.get(skill)) ?? {
     skill,
     attempts: 0,
@@ -134,6 +135,7 @@ export async function updateSkillStat(
   };
   await db.skillStats.put(next);
   return next;
+  });
 }
 
 export async function getSolvedPuzzleIds(): Promise<string[]> {
@@ -148,21 +150,23 @@ export async function getSolvedPuzzleIds(): Promise<string[]> {
 }
 
 export async function markPuzzleSolved(puzzleId: string): Promise<string[]> {
+  return db.transaction('rw',db.meta,async()=>{
   const current = await getSolvedPuzzleIds();
   if (current.includes(puzzleId)) return current;
   const updated = [...current, puzzleId];
   await db.meta.put({key: 'solvedPuzzleIds', value: JSON.stringify(updated)});
   return updated;
+  });
 }
 
 export async function exportBackupPayload(): Promise<BackupPayload> {
   const profile = await ensureInitialData();
-  const [lessonProgress, skillStats, games, reviewQueue, solvedPuzzleIds] = await Promise.all([
+  const [lessonProgress, skillStats, games, reviewQueue, solvedPuzzleIds,activeGame,activeLesson] = await Promise.all([
     db.lessonProgress.toArray(),
     db.skillStats.toArray(),
     db.games.toArray(),
     db.reviewQueue.toArray(),
-    getSolvedPuzzleIds(),
+    getSolvedPuzzleIds(),db.activeGame.get('current'),db.activeLesson.get('current'),
   ]);
   return {
     schemaVersion: BACKUP_SCHEMA_VERSION,
@@ -173,7 +177,7 @@ export async function exportBackupPayload(): Promise<BackupPayload> {
     skillStats,
     games,
     reviewQueue,
-    solvedPuzzleIds,
+    solvedPuzzleIds,activeGame,activeLesson,
   };
 }
 
@@ -188,18 +192,23 @@ export async function importBackupPayload(rawJson: string): Promise<{ok: boolean
     return {ok: false, message: 'Estructura de copia de seguridad inválida.'};
   }
   const data = parsed as Partial<BackupPayload>;
-  if (data.app !== 'dracomate' || typeof data.schemaVersion !== 'number' || !data.profile) {
+  if (data.app !== 'dracomate' || ![1,2].includes(data.schemaVersion??0) || !data.profile || typeof data.profile!=='object' || data.profile.id!=='local' || !data.profile.settings || typeof data.profile.settings!=='object' || !Number.isFinite(data.profile.xp)) {
     return {
       ok: false,
       message: 'Este archivo no parece ser una copia válida de DracoMate.',
     };
   }
 
-  await db.transaction(
+  const arrays: [unknown,string][]=[[data.lessonProgress,'lessonId'],[data.skillStats,'skill'],[data.games,'id'],[data.reviewQueue,'id']];
+  if(arrays.some(([rows,key])=>!Array.isArray(rows)||rows.some(row=>!row||typeof row!=='object'||typeof row[key]!=='string'))||!Array.isArray(data.solvedPuzzleIds)||data.solvedPuzzleIds.some(x=>typeof x!=='string')||!Array.isArray(data.profile.unlockedAchievements)||!Array.isArray(data.profile.settings.unlockedThemeIds)||data.activeGame&&data.activeGame.id!=='current'||data.activeLesson&&data.activeLesson.id!=='current')return {ok:false,message:'Copia incompleta o dañada. No se ha modificado tu progreso.'};
+  try { await db.transaction(
     'rw',
-    [db.profile, db.lessonProgress, db.skillStats, db.games, db.reviewQueue, db.meta],
+    [db.profile, db.lessonProgress, db.skillStats, db.games, db.reviewQueue, db.meta,db.activeGame,db.activeLesson],
     async () => {
-      await db.profile.put({...createDefaultProfile(), ...data.profile, id: 'local'});
+      const defaults=createDefaultProfile();
+      await db.profile.put({...defaults,...data.profile,settings:{...defaults.settings,...data.profile!.settings},id:'local'});
+      await db.activeGame.clear();await db.activeLesson.clear();
+      if(data.activeGame)await db.activeGame.put(data.activeGame);if(data.activeLesson)await db.activeLesson.put(data.activeLesson);
       await db.lessonProgress.clear();
       if (Array.isArray(data.lessonProgress)) {
         await db.lessonProgress.bulkPut(data.lessonProgress);
@@ -225,6 +234,7 @@ export async function importBackupPayload(rawJson: string): Promise<{ok: boolean
     },
   );
 
+  } catch {return {ok:false,message:'No fue posible restaurar la copia. Tu progreso anterior no ha cambiado.'};}
   return {ok: true, message: 'Copia de seguridad restaurada correctamente.'};
 }
 

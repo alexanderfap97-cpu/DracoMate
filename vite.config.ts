@@ -56,7 +56,7 @@ export default defineConfig(() => {
         },
         workbox: {
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,woff,woff2,wasm}'],
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,woff,woff2,wasm,json,webp}'],
           runtimeCaching: [
             {
               urlPattern: /\/stockfish\/.*/i,

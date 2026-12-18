@@ -38,7 +38,8 @@ export const SWUpdateBanner: React.FC<SWUpdateBannerProps> = ({busy = false}) =>
           <button
             type="button"
             onClick={applyUpdate}
-            className="min-h-[36px] whitespace-nowrap rounded-lg bg-[#D4AF37] px-3 text-[11px] font-semibold text-[#10141D] hover:bg-[#E8C95F]"
+            disabled={busy}
+            className="min-h-[36px] whitespace-nowrap rounded-lg bg-[#D4AF37] px-3 text-[11px] font-semibold text-[#10141D] hover:bg-[#E8C95F] disabled:opacity-50"
           >
             Actualizar
           </button>

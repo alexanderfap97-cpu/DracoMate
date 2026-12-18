@@ -45,7 +45,7 @@ test.describe('DracoMate — Flujos principales y diseño adaptable', () => {
       await skipBtn.click();
     }
 
-    await page.getByRole('button', {name: /Empezar primera lección|Siguiente lección/i}).click();
+    await page.getByRole('button', {name: /Empezar ahora|Empezar primera lección|Siguiente lección/i}).click();
     await expect(page.getByRole('grid', {name: /Tablero de ajedrez/i})).toBeVisible();
     // Ensure board squares are rendered with accessible labels
     const cells = await page.getByRole('gridcell').count();

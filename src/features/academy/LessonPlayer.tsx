@@ -14,6 +14,7 @@ import {playSound, triggerHaptic} from '../../services/audio.ts';
 import {
   localizeNotationTextEs,
   normalizeMoveToUci,
+  isMoveMateInOne,
   tryPlayMove,
 } from '../../services/chessRules.ts';
 import type {
@@ -28,6 +29,7 @@ import type {
 interface LessonPlayerProps {
   lesson: LessonDefinition;
   initialExerciseIndex?: number;
+  initialProgress?: {correctCount:number;errorCount:number;hintsUsed:number};
   boardTheme: BoardThemeDefinition;
   showCoordinates: boolean;
   showLegalMoves: boolean;
@@ -61,6 +63,7 @@ interface LessonPlayerProps {
 export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   lesson,
   initialExerciseIndex = 0,
+  initialProgress,
   boardTheme,
   showCoordinates,
   showLegalMoves,
@@ -82,9 +85,9 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   const [displayFen, setDisplayFen] = useState(lesson.exercises[Math.min(initialExerciseIndex, lesson.exercises.length - 1)].fen);
   const [lastMove, setLastMove] = useState<{from: string; to: string} | null>(null);
   const [selectedSquares, setSelectedSquares] = useState<string[]>([]);
-  const [correctCount, setCorrectCount] = useState(0);
-  const [errorCount, setErrorCount] = useState(0);
-  const [totalHintsUsed, setTotalHintsUsed] = useState(0);
+  const [correctCount, setCorrectCount] = useState(initialProgress?.correctCount??0);
+  const [errorCount, setErrorCount] = useState(initialProgress?.errorCount??0);
+  const [totalHintsUsed, setTotalHintsUsed] = useState(initialProgress?.hintsUsed??0);
   const [answeredCurrentCorrectly, setAnsweredCurrentCorrectly] = useState(false);
   const [currentMessage, setCurrentMessage] = useState('');
   const [mentorMood, setMentorMood] = useState<MentorMood>('neutral');
@@ -102,7 +105,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   }, [exercise]);
 
   useEffect(() => {
-    if (machineState !== 'SUMMARY' && machineState !== 'INTRO') {
+    if (machineState === 'AWAITING_INPUT' || machineState === 'FEEDBACK_ERROR') {
       onProgressTick({
         lessonId: lesson.id,
         exerciseIndex,
@@ -147,7 +150,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
       wasCorrect: true,
       exerciseId: exercise.id,
       fen: exercise.fen,
-      solutionUci: exercise.solutions?.[0] ?? '',
+      solutionUci: normalizeMoveToUci(exercise.fen,exercise.solutions?.[0]??'')??'',
       prompt: exercise.prompt,
       explanation: exercise.successExplanation,
     });
@@ -168,7 +171,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
       wasCorrect: false,
       exerciseId: exercise.id,
       fen: exercise.fen,
-      solutionUci: exercise.solutions?.[0] ?? '',
+      solutionUci: normalizeMoveToUci(exercise.fen,exercise.solutions?.[0]??'')??'',
       prompt: exercise.prompt,
       explanation: exercise.errorExplanation,
     });
@@ -188,7 +191,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     setDisplayFen(played.nextFen);
     setLastMove({from: move.from, to: move.to});
 
-    if (acceptedSet.has(played.uci)) {
+    if (acceptedSet.has(played.uci) || (exercise.type==='checkmate'&&isMoveMateInOne(exercise.fen,played.uci))) {
       handleSuccess();
     } else {
       handleWrong();
@@ -252,7 +255,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   const handleAdvance = () => {
     if (exerciseIndex + 1 >= lesson.exercises.length) {
       const accuracy = Math.round(
-        (Math.max(1, correctCount) / Math.max(1, correctCount + errorCount)) * 100,
+        (correctCount / Math.max(lesson.exercises.length, correctCount + errorCount)) * 100,
       );
       setMachineState('SUMMARY');
       playSound('victory', soundEnabled);
