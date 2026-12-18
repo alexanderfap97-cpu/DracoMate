@@ -1,3 +1,5 @@
+import {validatePuzzlePack} from '../services/puzzleFlow.ts';
+import {recordEvidence,type PracticeEvidence} from '../services/learning.ts';
 import Dexie, {type EntityTable} from 'dexie';
 import type {
   ActiveGameRecord,
@@ -112,6 +114,7 @@ export async function ensureInitialData(): Promise<UserProfileRecord> {
 export async function updateSkillStat(
   skill: SkillKey,
   wasCorrect: boolean,
+  evidence?: PracticeEvidence,
 ): Promise<SkillProgress> {
   return db.transaction('rw',db.skillStats,async()=>{
   const prev = (await db.skillStats.get(skill)) ?? {
@@ -121,18 +124,7 @@ export async function updateSkillStat(
     lastPracticedAt: null,
     masteryScore: 0,
   };
-  const attempts = prev.attempts + 1;
-  const correct = prev.correct + (wasCorrect ? 1 : 0);
-  const accuracy = correct / attempts;
-  const confidence = Math.min(1, attempts / 8);
-  const masteryScore = Math.round(accuracy * 100 * (0.4 + 0.6 * confidence));
-  const next: SkillProgress = {
-    skill,
-    attempts,
-    correct,
-    lastPracticedAt: Date.now(),
-    masteryScore,
-  };
+  const next=recordEvidence(prev,wasCorrect,evidence);
   await db.skillStats.put(next);
   return next;
   });
@@ -178,6 +170,7 @@ export async function exportBackupPayload(): Promise<BackupPayload> {
     games,
     reviewQueue,
     solvedPuzzleIds,activeGame,activeLesson,
+    customPuzzles:validatePuzzlePack(JSON.parse((await db.meta.get('customPuzzles'))?.value??'[]')),
   };
 }
 
@@ -226,6 +219,7 @@ export async function importBackupPayload(rawJson: string): Promise<{ok: boolean
         await db.reviewQueue.bulkPut(data.reviewQueue);
       }
       if (Array.isArray(data.solvedPuzzleIds)) {
+        await db.meta.put({key:'customPuzzles',value:JSON.stringify(validatePuzzlePack(data.customPuzzles??[]))});
         await db.meta.put({
           key: 'solvedPuzzleIds',
           value: JSON.stringify(data.solvedPuzzleIds),

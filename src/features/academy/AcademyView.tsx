@@ -12,9 +12,12 @@ import {
 import {PUBLISHED_LESSONS} from '../../curriculum/lessons.ts';
 import {CURRICULUM_UNITS} from '../../curriculum/units.ts';
 import {MENTORS} from '../../components/mentors/mentorData.ts';
+import {StudyPlan} from './StudyPlan.tsx';
+import {learningFocus,recommendLesson} from '../../services/learning.ts';
 import {getDragonRank} from '../../services/gamification.ts';
 import type {
   ActiveLessonRecord,
+  SkillProgress,ReviewItemRecord,
   LessonDefinition,
   LessonProgressRecord,
   UnitDefinition,
@@ -25,6 +28,8 @@ interface AcademyViewProps {
   profile: UserProfileRecord;
   lessonProgressMap: Map<string, LessonProgressRecord>;
   activeLesson: ActiveLessonRecord | null;
+  skillStats:SkillProgress[];reviewQueue:ReviewItemRecord[];
+  onStartTraining:(mode:'adaptive'|'reviews')=>void;
   onStartLesson: (lesson: LessonDefinition, resumeIndex?: number) => void;
   onOpenPlacement: () => void;
 }
@@ -33,6 +38,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
   profile,
   lessonProgressMap,
   activeLesson,
+  skillStats,reviewQueue,onStartTraining,
   onStartLesson,
   onOpenPlacement,
 }) => {
@@ -49,8 +55,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
     : null;
   const nextLessonTarget =
     resumeTarget ??
-    PUBLISHED_LESSONS.find((l) => lessonProgressMap.get(l.id)?.status !== 'completed') ??
-    PUBLISHED_LESSONS[0];
+    recommendLesson(PUBLISHED_LESSONS,lessonProgressMap,learningFocus(skillStats,reviewQueue).skill,skillStats.some(s=>s.attempts>0),profile.recommendedUnitId);
 
   const defaultUnitId = useMemo(() => {
     if (resumeTarget) return resumeTarget.unitId;
@@ -314,6 +319,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
         </div>
       </section>
 
+      <StudyPlan skillStats={skillStats} reviewQueue={reviewQueue} onStart={onStartTraining}/>
       {/* Mobile-first Focused Unit Selector — all 12 units visible with zero scrollbar */}
       <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_280px] 2xl:grid-cols-[minmax(0,1fr)_300px]">
       <section aria-label="Camino de aprendizaje" className="min-w-0 space-y-3">

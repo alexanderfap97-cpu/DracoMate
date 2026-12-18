@@ -219,6 +219,7 @@ export interface BotProfile {
 
 export interface GuidedGameCheckpoint {
   ply: number;
+  skill?:SkillKey;
   mentorId: MentorId;
   prompt: string;
   expectedMoveSan: string;
@@ -235,7 +236,7 @@ export interface GuidedGame {
   subtitle: string;
   theme: string;
   playerColor: PieceColor;
-  result: '1-0' | '0-1' | '1/2-1/2';
+  result: '1-0' | '0-1' | '1/2-1/2'|'*';
   difficulty: 1 | 2 | 3 | 4;
   mentorId: MentorId;
   pgn: string;
@@ -281,6 +282,7 @@ export interface SkillProgress {
   correct: number;
   lastPracticedAt: number | null;
   masteryScore: number; // 0..100
+  evidence?: Record<string, import("../services/learning.ts").LearningEvidence>;
 }
 
 export interface LessonProgressRecord {
@@ -300,6 +302,11 @@ export interface ReviewItemRecord {
   skill: SkillKey;
   fen: string;
   solutionUci: string;
+  alternativeUcis?: string[];
+  targetSquares?: string[];
+  continuationUci?: string[];
+  choices?: LessonExercise["choices"];
+  acceptAnyMateInOne?: boolean;
   prompt: string;
   explanation: string;
   intervalDays: number; // 1, 3, 7, 14, 30
@@ -307,6 +314,7 @@ export interface ReviewItemRecord {
   easeFactor: number;
   dueAt: number;
   lastResult: 'correct' | 'wrong' | null;
+  lastRewardAt?:number;
   updatedAt: number;
 }
 
@@ -340,8 +348,12 @@ export interface AnalyzedMove {
   pedagogicalNote: string | null;
   accuracy?: number;
   reviewVersion?: number;
+  analysisMode?:'normal'|'deep';
   depth?: number;
   bestLine?: string[];
+  replyLine?: string[];
+  acceptableUcis?: string[];
+  learningSkill?: SkillKey;
 }
 
 export interface SavedGameRecord {
@@ -383,6 +395,9 @@ export interface ActiveLessonRecord {
   correctCount: number;
   errorCount: number;
   hintsUsed: number;
+  independentCount?: number;
+  currentHadError?: boolean;
+  currentHintLevel?: number;
   updatedAt: number;
 }
 
@@ -430,12 +445,19 @@ export interface UserProfileRecord {
   longestStreakDays: number;
   lastStudyDate: string | null; // YYYY-MM-DD
   unlockedAchievements: string[];
+  guidedCompletedIds?:string[];
   totalGamesPlayed: number;
   totalGamesWon: number;
   totalPuzzlesSolved: number;
   totalPuzzlesAttempted: number;
   dailyXpEarned: number;
   dailyXpDate: string | null;
+  dailyPuzzles?: number;
+  dailyPuzzlesDate?: string;
+  weeklyGames?: number;
+  weeklyGamesKey?: string;
+  dailyReviews?: number;
+  dailyReviewsDate?: string;
   weeklyLessonsDone: number;
   weeklyKey: string | null;
   settings: UserSettings;
@@ -453,6 +475,7 @@ export interface BackupPayload {
   games: SavedGameRecord[];
   reviewQueue: ReviewItemRecord[];
   solvedPuzzleIds: string[];
+  customPuzzles?:AcademyPuzzle[];
   activeGame?: ActiveGameRecord;
   activeLesson?: ActiveLessonRecord;
 }

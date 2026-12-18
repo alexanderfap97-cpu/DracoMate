@@ -12,7 +12,8 @@ import {PWAInstallButton} from './components/ui/PWAInstallButton.tsx';
 import {SWUpdateBanner} from './components/ui/SWUpdateBanner.tsx';
 import {PUBLISHED_LESSONS} from './curriculum/lessons.ts';
 import {AcademyView} from './features/academy/AcademyView.tsx';
-import {LessonPlayer} from './features/academy/LessonPlayer.tsx';
+import {validatePuzzlePack} from './services/puzzleFlow.ts';
+const LessonPlayer=lazy(()=>import('./features/academy/LessonPlayer.tsx').then(m=>({default:m.LessonPlayer})));
 import {OnboardingModal} from './features/academy/OnboardingModal.tsx';
 import {tryPlayMove,formatSanEs, localizeNotationTextEs} from './services/chessRules.ts';
 import {
@@ -46,6 +47,7 @@ function ViewLoadingFallback() {
     </div>
   );
 }
+import {criticalSkill,keyMistakes,learningFocus,type EvidenceQuality} from './services/learning.ts';
 import {createReviewItem, scheduleNextReview} from './services/spacedRepetition.ts';
 import {
   db,
@@ -63,6 +65,7 @@ import type {
   ActiveLessonRecord,
   AnalyzedMove,
   LessonDefinition,
+  LessonExercise,
   LessonProgressRecord,
   NavTab,
   ReviewItemRecord,
@@ -83,6 +86,7 @@ const NAV_ITEMS: Array<{id: NavTab; label: string; icon: React.ComponentType<{cl
 
 export default function App() {
   const [ready, setReady] = useState(false);
+  const [analysisBusy,setAnalysisBusy]=useState(false);
   const [storageError,setStorageError]=useState(false);
   const [activeTab, setActiveTab] = useState<NavTab>('aprender');
   const [profile, setProfile] = useState<UserProfileRecord | null>(null);
@@ -100,7 +104,10 @@ export default function App() {
   } | null>(null);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [selectedAnalyzeGameId, setSelectedAnalyzeGameId] = useState<string | null>(null);
-  const [externalPuzzles, setExternalPuzzles] = useState<AcademyPuzzle[]>([]);
+  const [trainingFocus,setTrainingFocus]=useState<'default'|'adaptive'|'reviews'>('default');
+  const [bundledPuzzles,setBundledPuzzles]=useState<AcademyPuzzle[]>([]);
+  const [customPuzzles,setCustomPuzzles]=useState<AcademyPuzzle[]>([]);
+  const externalPuzzles=useMemo(()=>{const seen=new Set(bundledPuzzles.map(p=>p.id));return [...bundledPuzzles,...customPuzzles.filter(p=>!seen.has(p.id))];},[bundledPuzzles,customPuzzles]);
   const rightPaneRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -123,7 +130,7 @@ export default function App() {
             Array.isArray((item as AcademyPuzzle).solutionMovesUci) &&
             (item as AcademyPuzzle).solutionMovesUci.length > 0,
         );
-        if (valid.length > 0) setExternalPuzzles(valid);
+        if (valid.length > 0) setBundledPuzzles(valid);
       })
       .catch(() => {
         // Optional dataset not installed locally
@@ -135,7 +142,7 @@ export default function App() {
 
   const loadAllFromDb = useCallback(async () => {
     const prof = await ensureInitialData();
-    const [lp, ss, gs, rq, sp, ag, al] = await Promise.all([
+    const [lp, ss, gs, rq, sp, ag, al,custom] = await Promise.all([
       db.lessonProgress.toArray(),
       db.skillStats.toArray(),
       db.games.orderBy('createdAt').reverse().toArray(),
@@ -143,7 +150,9 @@ export default function App() {
       getSolvedPuzzleIds(),
       db.activeGame.get('current'),
       db.activeLesson.get('current'),
+      db.meta.get('customPuzzles'),
     ]);
+    try{setCustomPuzzles(validatePuzzlePack(custom?JSON.parse(custom.value):[]));}catch{setCustomPuzzles([]);}
     setProfile(prof);
     setLessonProgress(lp);
     setSkillStats(ss);
@@ -219,7 +228,8 @@ export default function App() {
     recommendedUnitId: string;
     estimatedEloBand: string;
   }) => {
-    for (const [skill, score] of Object.entries(result.skillScores) as Array<
+    const already=(await db.profile.get('local'))?.placementCompleted;
+    if(!already)for (const [skill, score] of Object.entries(result.skillScores) as Array<
       [SkillKey, {correct: number; total: number}]
     >) {
       for (let i = 0; i < score.correct; i++) await updateSkillStat(skill, true);
@@ -234,8 +244,8 @@ export default function App() {
         placementCompleted: true,
         recommendedUnitId: result.recommendedUnitId,
         estimatedEloBand: result.estimatedEloBand,
-        xp: prev.xp + 50,
-        crystals: prev.crystals + 20,
+        xp: prev.xp + (already?0:50),
+        crystals: prev.crystals + (already?0:20),
         unlockedAchievements: Array.from(unlocked),
       };
     });
@@ -251,6 +261,7 @@ export default function App() {
       correctCount: number;
       errorCount: number;
       hintsUsed: number;
+      independentCount?:number; currentHadError?:boolean; currentHintLevel?:number;
     }) => {
       const rec: ActiveLessonRecord = {
         id: 'current',
@@ -263,71 +274,33 @@ export default function App() {
     [],
   );
 
-  const handleRecordExerciseAttempt = useCallback(
-    async (payload: {
-      skill: SkillKey;
-      wasCorrect: boolean;
-      exerciseId: string;
-      fen: string;
-      solutionUci: string;
-      prompt: string;
-      explanation: string;
-    }) => {
-      const updated = await updateSkillStat(payload.skill, payload.wasCorrect);
-      setSkillStats((prev) => prev.map((s) => (s.skill === updated.skill ? updated : s)));
-      if (!payload.wasCorrect && payload.solutionUci) {
-        const item = createReviewItem({
-          id: `rev-ex-${payload.exerciseId}`,
-          itemType: 'lesson_exercise',
-          refId: payload.exerciseId,
-          skill: payload.skill,
-          fen: payload.fen,
-          solutionUci: payload.solutionUci,
-          prompt: payload.prompt,
-          explanation: payload.explanation,
-        });
-        await db.reviewQueue.put(item);
-        setReviewQueue(await db.reviewQueue.toArray());
+  const handleRecordExerciseAttempt = useCallback(async (payload:{
+    skill:SkillKey; wasCorrect:boolean; exercise:LessonExercise; quality:EvidenceQuality;
+  })=>{
+    const ex=payload.exercise;
+    await updateSkillStat(payload.skill,payload.wasCorrect,{id:ex.fen.split(' ').slice(0,4).join(' '),quality:payload.quality});
+    setSkillStats(await db.skillStats.toArray());
+    if(payload.quality<1){
+      const moves=[...ex.solutions,...(ex.acceptableAlternatives??[])].map(m=>tryPlayMove(ex.fen,m)?.uci).filter((m):m is string=>!!m);
+      const seq=ex.sequence?ex.sequence.playerMoves.flatMap((m,i)=>[m,...(ex.sequence!.opponentReplies[i]?[ex.sequence!.opponentReplies[i]]:[])]):undefined;
+      if(moves.length||ex.targetSquares?.length||ex.choices?.length){
+        const item=createReviewItem({id:`rev-ex-${ex.id}`,itemType:'lesson_exercise',refId:ex.id,skill:payload.skill,fen:ex.fen,solutionUci:moves[0]??'',alternativeUcis:moves.slice(1),targetSquares:ex.targetSquares,choices:ex.choices,continuationUci:seq,acceptAnyMateInOne:ex.type==='checkmate',prompt:ex.prompt,explanation:ex.successExplanation});
+        const old=await db.reviewQueue.get(item.id);await db.reviewQueue.put({...item,lastRewardAt:old?.lastRewardAt});setReviewQueue(await db.reviewQueue.toArray());
       }
-    },
-    [],
-  );
+    }
+  },[]);
 
-  const handleCompleteLesson = useCallback(
-    async ({
-      lesson,
-      accuracy,
-      hintsUsed,
-    }: {
-      lesson: LessonDefinition;
-      accuracy: number;
-      hintsUsed: number;
-    }) => {
-      const prev = await db.lessonProgress.get(lesson.id);
-      const next: LessonProgressRecord = {
-        lessonId: lesson.id,
-        status: 'completed',
-        completedCount: (prev?.completedCount ?? 0) + 1,
-        bestAccuracy: Math.max(prev?.bestAccuracy ?? 0, accuracy),
-        hintsUsed: (prev?.hintsUsed ?? 0) + hintsUsed,
-        lastExerciseIndex: 0,
-        updatedAt: Date.now(),
-      };
-      await db.lessonProgress.put(next);
-      await db.activeLesson.delete('current');
-      setActiveLessonRecord(null);
-      const allProg = await db.lessonProgress.toArray();
-      setLessonProgress(allProg);
-      const doneTotal = allProg.filter((r) => r.status === 'completed').length;
-      await addXpAndAchievement(
-        lesson.xpReward,
-        lesson.crystalReward,
-        doneTotal >= 3 ? 'tres_lecciones' : 'primer_vuelo',
-        prev?.status === 'completed' ? 0 : 1,
-      );
-    },
-    [addXpAndAchievement],
-  );
+  const handleCompleteLesson=useCallback(async({lesson,accuracy,hintsUsed,passed}:{lesson:LessonDefinition;accuracy:number;hintsUsed:number;passed:boolean})=>{
+    const prev=await db.lessonProgress.get(lesson.id);
+    const firstPass=passed&&prev?.status!=='completed';
+    await db.lessonProgress.put({lessonId:lesson.id,status:passed||prev?.status==='completed'?'completed':'in_progress',completedCount:(prev?.completedCount??0)+Number(passed),bestAccuracy:Math.max(prev?.bestAccuracy??0,accuracy),hintsUsed:(prev?.hintsUsed??0)+hintsUsed,lastExerciseIndex:0,updatedAt:Date.now()});
+    await db.activeLesson.delete('current');setActiveLessonRecord(null);
+    const allProg=await db.lessonProgress.toArray();setLessonProgress(allProg);
+    const doneTotal=allProg.filter(r=>r.status==='completed').length;
+    if(firstPass)await addXpAndAchievement(lesson.xpReward,lesson.crystalReward,doneTotal>=3?'tres_lecciones':'primer_vuelo',1);
+  },[addXpAndAchievement]);
+
+  const handleGuidedComplete=useCallback(async(id:string)=>{await saveProfilePatch(prev=>{const ids=prev.guidedCompletedIds??[];if(ids.includes(id))return prev;const p=applyStudyStreak(prev);return {...p,guidedCompletedIds:[...ids,id],xp:p.xp+35,crystals:p.crystals+8,dailyXpDate:getTodayKey(),dailyXpEarned:(p.dailyXpDate===getTodayKey()?p.dailyXpEarned:0)+35};});},[saveProfilePatch]);
 
   const handleSaveActiveGame = useCallback(async (game: ActiveGameRecord | null) => {
     if (!game) {
@@ -341,6 +314,7 @@ export default function App() {
 
   const handleFinishGame = useCallback(
     async (record: SavedGameRecord, playerWon: boolean) => {
+      if(await db.games.get(record.id))return;
       await db.games.put(record);
       setGames(await db.games.orderBy('createdAt').reverse().toArray());
       await saveProfilePatch((prev) => {
@@ -351,6 +325,8 @@ export default function App() {
           ...streaked,
           xp: streaked.xp + (playerWon ? 45 : 20),
           crystals: streaked.crystals + (playerWon ? 15 : 5),
+          dailyXpDate:getTodayKey(),dailyXpEarned:(streaked.dailyXpDate===getTodayKey()?streaked.dailyXpEarned:0)+(playerWon?45:20),
+          weeklyGamesKey:getWeekKey(),weeklyGames:(streaked.weeklyGamesKey===getWeekKey()?streaked.weeklyGames??0:0)+1,
           totalGamesPlayed: streaked.totalGamesPlayed + 1,
           totalGamesWon: streaked.totalGamesWon + (playerWon ? 1 : 0),
           unlockedAchievements: Array.from(unlocked),
@@ -361,8 +337,10 @@ export default function App() {
   );
 
   const handleSolvePuzzle = useCallback(
-    async (puzzle: AcademyPuzzle, wasCorrect: boolean) => {
-      const updatedSkill = await updateSkillStat(puzzle.skill, wasCorrect);
+    async (puzzle: AcademyPuzzle, wasCorrect: boolean, assisted=false) => {
+      const position=puzzle.setupMoveUci?(tryPlayMove(puzzle.fen,puzzle.setupMoveUci)?.nextFen??puzzle.fen):puzzle.fen;
+      const quality:EvidenceQuality=wasCorrect?(assisted?.5:1):0;
+      const updatedSkill = await updateSkillStat(puzzle.skill, wasCorrect,{id:position.split(" ").slice(0,4).join(" "),quality});
       setSkillStats((prev) => prev.map((s) => (s.skill === updatedSkill.skill ? updatedSkill : s)));
       if (wasCorrect) {
         const previouslySolved=(await getSolvedPuzzleIds()).includes(puzzle.id);
@@ -376,12 +354,15 @@ export default function App() {
             ...streaked,
             xp: streaked.xp + (previouslySolved?0:20),
             crystals: streaked.crystals + (previouslySolved?0:5),
+            dailyXpDate:getTodayKey(),dailyXpEarned:(streaked.dailyXpDate===getTodayKey()?streaked.dailyXpEarned:0)+(previouslySolved?0:20),
+            dailyPuzzlesDate:getTodayKey(),dailyPuzzles:(streaked.dailyPuzzlesDate===getTodayKey()?streaked.dailyPuzzles??0:0)+(previouslySolved?0:1),
             totalPuzzlesSolved: ids.length,
             totalPuzzlesAttempted: streaked.totalPuzzlesAttempted + 1,
             unlockedAchievements: Array.from(unlocked),
           };
         });
-      } else {
+      }
+      if (quality<1) {
         const rev = createReviewItem({
           id: `rev-puz-${puzzle.id}`,
           itemType: 'puzzle',
@@ -389,12 +370,13 @@ export default function App() {
           skill: puzzle.skill,
           fen: puzzle.setupMoveUci?(tryPlayMove(puzzle.fen,puzzle.setupMoveUci)?.nextFen??puzzle.fen):puzzle.fen,
           solutionUci: puzzle.solutionMovesUci[0] ?? '',
+          continuationUci:puzzle.solutionMovesUci,acceptAnyMateInOne:puzzle.acceptAnyMateInOne,
           prompt: `Repaso: ${puzzle.title}`,
           explanation: puzzle.explanation,
         });
-        await db.reviewQueue.put(rev);
+        const old=await db.reviewQueue.get(rev.id);await db.reviewQueue.put({...rev,lastRewardAt:old?.lastRewardAt});
         setReviewQueue(await db.reviewQueue.toArray());
-        await saveProfilePatch((prev) => ({
+        if(!wasCorrect)await saveProfilePatch((prev) => ({
           ...prev,
           totalPuzzlesAttempted: prev.totalPuzzlesAttempted + 1,
         }));
@@ -403,49 +385,48 @@ export default function App() {
     [saveProfilePatch],
   );
 
-  const handleCompleteReview = useCallback(
-    async (item: ReviewItemRecord, succeeded: boolean) => {
-      const next = scheduleNextReview(item, succeeded);
-      await db.reviewQueue.put(next);
-      setReviewQueue(await db.reviewQueue.toArray());
-      await updateSkillStat(item.skill, succeeded);
-      setSkillStats(await db.skillStats.toArray());
-      if (succeeded) await addXpAndAchievement(15, 5);
-    },
-    [addXpAndAchievement],
-  );
-
-  const handleSaveAnalysis = useCallback(async (gameId: string, analyzedMoves: AnalyzedMove[]) => {
-    const game = await db.games.get(gameId);
-    if (!game) return;
-    await db.games.put({...game, analyzedMoves, updatedAt: Date.now()});
-    setGames(await db.games.orderBy('createdAt').reverse().toArray());
-  }, []);
-
-  const handleImportGame = useCallback(async (game: SavedGameRecord) => {
-    await db.games.put(game);
-    setGames(await db.games.orderBy('createdAt').reverse().toArray());
-  }, []);
-
-  const handleAddMistakeToReview = useCallback(async (move: AnalyzedMove) => {
-    const solutionUci = move.bestMoveUci;
-    if(!solutionUci||!tryPlayMove(move.fenBefore,solutionUci))return;
-    const item = createReviewItem({
-      id: `rev-gm-${move.fenBefore}-${move.uci}`,
-      itemType: 'game_mistake',
-      refId: `${move.fenBefore}-${move.uci}`,
-      skill: 'safety',
-      fen: move.fenBefore,
-      solutionUci,
-      prompt: `Corrige el error en la jugada ${formatSanEs(move.san)}. Busca la mejor alternativa.`,
-      explanation: localizeNotationTextEs(
-        move.pedagogicalNote ??
-          'Repasa esta posición buscando mejorar la seguridad y coordinación de tus piezas.',
-      ),
+  const handleCompleteReview=useCallback(async(item:ReviewItemRecord,succeeded:boolean,assisted=false)=>{
+    const result=await db.transaction('rw',db.reviewQueue,async()=>{
+      const current=await db.reviewQueue.get(item.id);
+      if(!current||current.dueAt>Date.now())return null;
+      const rewarded=succeeded&&!assisted&&(!current.lastRewardAt||getTodayKey(new Date(current.lastRewardAt))!==getTodayKey());
+      await db.reviewQueue.put({...scheduleNextReview(current,succeeded,assisted),lastRewardAt:rewarded?Date.now():current.lastRewardAt});return {rewarded};
     });
-    await db.reviewQueue.put(item);
+    if(!result)return;
     setReviewQueue(await db.reviewQueue.toArray());
-  }, []);
+    await updateSkillStat(item.skill,succeeded,{id:item.fen.split(' ').slice(0,4).join(' '),quality:succeeded?(assisted?.5:1):0});
+    setSkillStats(await db.skillStats.toArray());
+    if(result.rewarded){
+      await addXpAndAchievement(15,5);
+      await saveProfilePatch(prev=>({...prev,dailyReviewsDate:getTodayKey(),dailyReviews:(prev.dailyReviewsDate===getTodayKey()?prev.dailyReviews??0:0)+1}));
+    }
+  },[addXpAndAchievement,saveProfilePatch]);
+
+  const queueGameMistake=useCallback(async(move:AnalyzedMove)=>{
+    if(!move.bestMoveUci||!tryPlayMove(move.fenBefore,move.bestMoveUci))return false;
+    const id=`rev-gm-${move.fenBefore.split(' ').slice(0,4).join(' ')}-${move.uci}`;
+    if(await db.reviewQueue.get(id))return false;
+    const item=createReviewItem({id,itemType:'game_mistake',refId:id,skill:move.learningSkill??criticalSkill(move),fen:move.fenBefore,solutionUci:move.bestMoveUci,alternativeUcis:move.acceptableUcis,prompt:`Corrige la jugada ${formatSanEs(move.san)}. Busca una alternativa sólida.`,explanation:localizeNotationTextEs(move.pedagogicalNote??'Compara la alternativa con la respuesta del adversario.')});
+    await db.reviewQueue.put(item);return true;
+  },[]);
+  const handleSaveAnalysis=useCallback(async(gameId:string,analyzedMoves:AnalyzedMove[])=>{
+    const game=await db.games.get(gameId);if(!game)return;
+    await db.games.put({...game,analyzedMoves,updatedAt:Date.now()});
+    if(game.opponentType!=='imported'&&analyzedMoves.length===game.movesSan.length){
+      for(const move of keyMistakes(analyzedMoves,game.playerColor)){
+        if(await queueGameMistake(move))await updateSkillStat(move.learningSkill??criticalSkill(move),false,{id:move.fenBefore.split(' ').slice(0,4).join(' '),quality:0});
+      }
+      setReviewQueue(await db.reviewQueue.toArray());setSkillStats(await db.skillStats.toArray());
+    }
+    setGames(await db.games.orderBy('createdAt').reverse().toArray());
+  },[queueGameMistake]);
+
+  const handleImportGame=useCallback(async(game:SavedGameRecord)=>{
+    await db.games.put(game);setGames(await db.games.orderBy('createdAt').reverse().toArray());
+  },[]);
+  const handleAddMistakeToReview=useCallback(async(move:AnalyzedMove)=>{
+    await queueGameMistake(move);setReviewQueue(await db.reviewQueue.toArray());
+  },[queueGameMistake]);
 
   const handleUpdateSettings = useCallback(
     async (partial: Partial<UserSettings>) => {
@@ -478,6 +459,8 @@ export default function App() {
     },
     [handleUpdateSettings, profile, saveProfilePatch],
   );
+
+  const handleImportCustomPuzzles=useCallback(async(puzzles:AcademyPuzzle[])=>{const valid=validatePuzzlePack(puzzles);await db.meta.put({key:'customPuzzles',value:JSON.stringify(valid)});setCustomPuzzles(valid);},[]);
 
   const handleExportBackup = useCallback(async () => {
     const payload = await exportBackupPayload();
@@ -567,6 +550,7 @@ export default function App() {
                   aria-current={active?'page':undefined}
                   onClick={() => {
                     setCurrentLesson(null);
+                    if(id==='entrenar')setTrainingFocus('default');
                     setActiveTab(id);
                   }}
                   className={`flex min-h-[42px] w-full items-center justify-between gap-3 rounded-xl border px-3.5 text-sm font-medium transition duration-150 ${
@@ -662,7 +646,7 @@ export default function App() {
                   type="button"
                   onClick={() => {
                     setCurrentLesson(null);
-                    setActiveTab('entrenar');
+                    setTrainingFocus('reviews');setActiveTab('entrenar');
                   }}
                   className="flex w-full items-center justify-between rounded-xl border border-[#35C98A]/25 bg-[#35C98A]/8 px-3 py-2 text-left text-xs transition hover:border-[#35C98A]/55"
                 >
@@ -728,10 +712,11 @@ export default function App() {
             }`}
           >
             {currentLesson ? (
-              <LessonPlayer
+              <Suspense fallback={<ViewLoadingFallback/>}><LessonPlayer
                 lesson={currentLesson.lesson}
                 initialExerciseIndex={currentLesson.resumeIndex}
-                initialProgress={currentLesson.resumeIndex>0&&activeLessonRecord?.lessonId===currentLesson.lesson.id?activeLessonRecord:undefined}
+                initialProgress={activeLessonRecord?.lessonId===currentLesson.lesson.id?activeLessonRecord:undefined}
+                previouslyCompleted={lessonProgressMap.get(currentLesson.lesson.id)?.status==='completed'}
                 boardTheme={boardTheme}
                 showCoordinates={profile.settings.showCoordinates}
                 showLegalMoves={profile.settings.showLegalMoves}
@@ -742,12 +727,14 @@ export default function App() {
                 onProgressTick={handleProgressTick}
                 onRecordAttempt={handleRecordExerciseAttempt}
                 onComplete={handleCompleteLesson}
-              />
+              /></Suspense>
             ) : activeTab === 'aprender' ? (
               <AcademyView
                 profile={profile}
                 lessonProgressMap={lessonProgressMap}
                 activeLesson={activeLessonRecord}
+                skillStats={skillStats} reviewQueue={reviewQueue}
+                onStartTraining={(mode)=>{setTrainingFocus(mode);setActiveTab('entrenar');}}
                 onStartLesson={(lesson, resumeIndex = 0) =>
                   setCurrentLesson({lesson, resumeIndex})
                 }
@@ -763,6 +750,8 @@ export default function App() {
                   soundEnabled={profile.settings.soundEnabled}
                   hapticsEnabled={profile.settings.hapticsEnabled}
                   activeGame={activeGame}
+                  games={games}
+                  guidedCompletedIds={profile.guidedCompletedIds??[]} onGuidedComplete={handleGuidedComplete} onGuidedAttempt={handleRecordExerciseAttempt}
                   onSaveActiveGame={handleSaveActiveGame}
                   onFinishGame={handleFinishGame}
                   onOpenAnalyze={(gameId) => {
@@ -780,6 +769,7 @@ export default function App() {
                   animationsEnabled={profile.settings.animationsEnabled}
                   soundEnabled={profile.settings.soundEnabled}
                   hapticsEnabled={profile.settings.hapticsEnabled}
+                  initialMode={trainingFocus}
                   solvedPuzzleIds={solvedPuzzleIds}
                   reviewQueue={reviewQueue}
                   skillStats={skillStats}
@@ -796,6 +786,7 @@ export default function App() {
                   showLegalMoves={profile.settings.showLegalMoves}
                   animationsEnabled={profile.settings.animationsEnabled}
                   games={games}
+                  onBusyChange={setAnalysisBusy}
                   selectedGameId={selectedAnalyzeGameId}
                   onSelectGame={setSelectedAnalyzeGameId}
                   onSaveAnalysis={handleSaveAnalysis}
@@ -808,9 +799,11 @@ export default function App() {
                 <ProgressView
                   profile={profile}
                   skillStats={skillStats}
+                  reviewQueue={reviewQueue} onStartTraining={(mode)=>{setTrainingFocus(mode);setActiveTab('entrenar');}}
                   completedLessonsCount={completedLessonsCount}
                   externalPuzzleCount={externalPuzzles.length}
-                  onImportExternalPuzzles={setExternalPuzzles}
+                  importedPuzzleCount={customPuzzles.length}
+                  onImportExternalPuzzles={handleImportCustomPuzzles}
                   onUpdateSettings={handleUpdateSettings}
                   onUnlockOrSelectTheme={handleUnlockOrSelectTheme}
                   onExportBackup={handleExportBackup}
@@ -838,7 +831,8 @@ export default function App() {
               type="button"
               onClick={() => {
                 setCurrentLesson(null);
-                setActiveTab(id);
+                if(id==='entrenar')setTrainingFocus('default');
+                    setActiveTab(id);
               }}
               aria-current={active ? 'page' : undefined}
               className={`relative flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-1 px-0.5 pt-1.5 transition duration-150 ${
@@ -873,14 +867,14 @@ export default function App() {
       )}
 
       <OfflineIndicator />
-      <SWUpdateBanner busy={Boolean(currentLesson) || (activeTab === 'jugar' && Boolean(activeGame))} />
+      <SWUpdateBanner busy={Boolean(currentLesson) || (activeTab === 'jugar' && Boolean(activeGame)) || (activeTab==='analizar'&&analysisBusy) || activeTab==='entrenar'} />
 
       {showOnboarding && (
-        <OnboardingModal
+        <Suspense fallback={<ViewLoadingFallback/>}><OnboardingModal
           soundEnabled={profile.settings.soundEnabled}
           onSkipToFundamentals={handleSkipOnboarding}
           onCompletePlacement={handleCompletePlacement}
-        />
+        /></Suspense>
       )}
     </div>
   );

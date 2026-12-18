@@ -11,6 +11,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import {StudyPlan} from '../academy/StudyPlan.tsx';
 import {PWAInstallButton} from '../../components/ui/PWAInstallButton.tsx';
 import {
   ACHIEVEMENTS,
@@ -18,11 +19,13 @@ import {
   getDailyAndWeeklyMissions,
   getDragonRank,
 } from '../../services/gamification.ts';
+import {validatePuzzlePack} from '../../services/puzzleFlow.ts';
 import {ACADEMY_PUZZLES} from '../../data/puzzles.ts';
 import {
   SKILL_LABELS,
   type AcademyPuzzle,
   type SkillProgress,
+  type ReviewItemRecord,
   type UserProfileRecord,
   type UserSettings,
 } from '../../types/index.ts';
@@ -30,9 +33,11 @@ import {
 interface ProgressViewProps {
   profile: UserProfileRecord;
   skillStats: SkillProgress[];
+  reviewQueue:ReviewItemRecord[]; onStartTraining:(mode:'adaptive'|'reviews')=>void;
   completedLessonsCount: number;
   externalPuzzleCount: number;
-  onImportExternalPuzzles: (puzzles: AcademyPuzzle[]) => void;
+  importedPuzzleCount:number;
+  onImportExternalPuzzles: (puzzles: AcademyPuzzle[]) => void|Promise<void>;
   onUpdateSettings: (partial: Partial<UserSettings>) => void;
   onUnlockOrSelectTheme: (themeId: string) => void;
   onExportBackup: () => Promise<void>;
@@ -45,8 +50,10 @@ type ProgressTab = 'resumen' | 'coleccion' | 'ajustes';
 export const ProgressView: React.FC<ProgressViewProps> = ({
   profile,
   skillStats,
+  reviewQueue,onStartTraining,
   completedLessonsCount,
   externalPuzzleCount,
+  importedPuzzleCount,
   onImportExternalPuzzles,
   onUpdateSettings,
   onUnlockOrSelectTheme,
@@ -62,6 +69,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
   const [backupMessage, setBackupMessage] = useState<{ok: boolean; text: string} | null>(null);
   const [lichessNotice, setLichessNotice] = useState<{ok: boolean; text: string} | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [persistMessage,setPersistMessage]=useState<string|null>(null);
   const [storageInfo, setStorageInfo] = useState<{
     usageMb: number | null;
     quotaMb: number | null;
@@ -131,22 +139,14 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
       if (!Array.isArray(parsed)) {
         setLichessNotice({ok: false, text: 'El archivo debe ser un listado JSON válido.'});
       } else {
-        const valid = parsed.filter(
-          (item): item is AcademyPuzzle =>
-            Boolean(item) &&
-            typeof item === 'object' &&
-            typeof (item as AcademyPuzzle).id === 'string' &&
-            typeof (item as AcademyPuzzle).fen === 'string' &&
-            Array.isArray((item as AcademyPuzzle).solutionMovesUci) &&
-            (item as AcademyPuzzle).solutionMovesUci.length > 0,
-        );
+        const valid=validatePuzzlePack(parsed);
         if (valid.length === 0) {
           setLichessNotice({ok: false, text: 'No se encontraron problemas válidos en el JSON.'});
         } else {
-          onImportExternalPuzzles(valid);
+          await onImportExternalPuzzles(valid);
           setLichessNotice({
             ok: true,
-            text: `${valid.length} problemas externos añadidos a Entrenar.`,
+            text: `${valid.length} problemas válidos guardados localmente; ${parsed.length-valid.length} descartados o duplicados.`,
           });
         }
       }
@@ -289,12 +289,13 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
             <section className="rounded-2xl border border-white/10 bg-[#1B2332] p-4 sm:p-5">
               <h3 className="text-base font-semibold text-[#E6EBF5]">Dominio por habilidad</h3>
               <div className="mt-3.5 space-y-3">
+                <StudyPlan skillStats={skillStats} reviewQueue={reviewQueue} onStart={onStartTraining}/>
                 {skillStats.map((s) => (
                   <div key={s.skill}>
                     <div className="flex justify-between text-xs">
                       <span className="text-[#E6EBF5]">{SKILL_LABELS[s.skill]}</span>
                       <span className="font-mono tabular-nums text-[#98A4BA]">
-                        {s.masteryScore}% · {s.correct}/{s.attempts}
+                        {s.masteryScore}% · {s.evidence?Object.keys(s.evidence).length+" posiciones":s.attempts?s.correct+"/"+s.attempts+" (histórico)":"sin evidencia"}
                       </span>
                     </div>
                     <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[#10141D]">
@@ -477,6 +478,9 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
 
           <section className="min-w-0 overflow-hidden rounded-2xl border border-white/10 bg-[#1B2332] p-4 sm:p-5">
             <h3 className="text-base font-semibold text-[#E6EBF5]">Copia de seguridad</h3>
+            <p className="mt-2 text-xs text-[#98A4BA]">El progreso es local, incluso sin conexión. Puedes pedir al navegador que proteja los datos frente a la limpieza automática; conserva también una copia JSON.</p>
+            <button onClick={async()=>{try{const allowed=await navigator.storage?.persist?.();setPersistMessage(allowed?'Almacenamiento persistente concedido por el navegador.':'El navegador no concedió almacenamiento persistente. Exporta una copia JSON periódicamente.');}catch{setPersistMessage('No se pudo solicitar persistencia. Exporta una copia JSON.');}}} className="mt-3 min-h-[44px] rounded-xl border border-[#35C98A]/30 bg-[#35C98A]/10 px-3 text-sm text-[#35C98A]">Proteger progreso local</button>
+            {persistMessage&&<p role="status" className="mt-2 text-xs text-[#98A4BA]">{persistMessage}</p>}
             <div className="mt-3 grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
               <button
                 type="button"
@@ -572,7 +576,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
                     <>
                       {' '}
                       + <span className="font-mono text-[#35C98A]">{externalPuzzleCount}</span>{' '}
-                      importados
+                      externos (incluye el banco Lichess incorporado)
                     </>
                   )}
                   .
@@ -586,12 +590,12 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
                     <Upload className="h-3.5 w-3.5 shrink-0 text-[#D4AF37]" />
                     Importar JSON
                   </button>
-                  {externalPuzzleCount > 0 && (
+                  {importedPuzzleCount > 0 && (
                     <button
                       type="button"
-                      onClick={() => {
-                        onImportExternalPuzzles([]);
-                        setLichessNotice({ok: true, text: 'Banco externo limpiado.'});
+                      onClick={async() => {
+                        await onImportExternalPuzzles([]);
+                        setLichessNotice({ok: true, text: 'Importaciones personales retiradas. Los problemas Lichess incluidos se conservan.'});
                       }}
                       className="inline-flex min-h-[38px] items-center rounded-lg border border-white/10 px-3 text-xs text-[#98A4BA] hover:text-white"
                     >

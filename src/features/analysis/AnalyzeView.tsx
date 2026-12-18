@@ -16,7 +16,9 @@ import {
   Upload,
 } from 'lucide-react';
 import {GameReviewSummary} from './GameReviewSummary.tsx';
-import {assessMove, knownBookPrefix, REVIEW_VERSION, terminalEvaluation} from '../../services/gameReview.ts';
+import {criticalSkill,explainReply,keyMistakes,legalLine,SKILL_PROMPTS} from '../../services/learning.ts';
+import {SKILL_LABELS} from '../../types/index.ts';
+import {assessMove, engineValue, knownBookPrefix, REVIEW_VERSION, terminalEvaluation} from '../../services/gameReview.ts';
 import {BoardEditor} from '../../components/chess/BoardEditor.tsx';
 import {ChessBoard} from '../../components/chess/ChessBoard.tsx';
 import {EvalBar} from '../../components/chess/EvalBar.tsx';
@@ -51,10 +53,11 @@ interface AnalyzeViewProps {
   animationsEnabled: boolean;
   games: SavedGameRecord[];
   selectedGameId: string | null;
+  onBusyChange?:(busy:boolean)=>void;
   onSelectGame: (gameId: string | null) => void;
-  onSaveAnalysis: (gameId: string, analyzedMoves: AnalyzedMove[]) => void;
+  onSaveAnalysis: (gameId:string,analyzedMoves:AnalyzedMove[])=>void|Promise<void>;
   onImportGame: (game: SavedGameRecord) => void;
-  onAddMistakeToReview?: (move: AnalyzedMove) => void;
+  onAddMistakeToReview?: (move: AnalyzedMove) => void|Promise<void>;
 }
 
 function evalLabel(cp: number | null, mate: number | null): string {
@@ -72,6 +75,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
   animationsEnabled,
   games,
   selectedGameId,
+  onBusyChange,
   onSelectGame,
   onSaveAnalysis,
   onImportGame,
@@ -86,6 +90,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
   const [activeFenInput, setActiveFenInput] = useState(START_FEN);
   const [fenError, setFenError] = useState<string | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
+  useEffect(()=>{onBusyChange?.(analyzing);return()=>onBusyChange?.(false);},[analyzing,onBusyChange]);
   const [analysisProgress, setAnalysisProgress] = useState(0);
   const [deepReview,setDeepReview]=useState(false);
   const analysisAbort=useRef<AbortController|null>(null);
@@ -101,6 +106,9 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
   const [variationFen, setVariationFen] = useState<string | null>(null);
   const [variationMoves, setVariationMoves] = useState<string[]>([]);
   const [variationLastMove, setVariationLastMove] = useState<{from: string; to: string} | null>(null);
+  const [correction,setCorrection]=useState<AnalyzedMove|null>(null);
+  const [correctionFeedback,setCorrectionFeedback]=useState<string|null>(null);
+  const [studyColor,setStudyColor]=useState<'w'|'b'>('w');
   const [addedReviewPlys, setAddedReviewPlys] = useState<number[]>([]);
 
   const activeGame = useMemo(
@@ -122,11 +130,12 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
     setLiveEvalCp(null);
     setLiveEvalMate(null);
     setLiveEvalText(null);
+    setCorrection(null);setCorrectionFeedback(null);
     setVariationMode(false);
     setVariationFen(null);
     setVariationMoves([]);
     setVariationLastMove(null);
-    setAddedReviewPlys([]);
+    setAddedReviewPlys([]);setCorrection(null);setCorrectionFeedback(null);setStudyColor(activeGame?.playerColor??'w');
   }, [activeGame?.id]);
 
   const baseGameFen =
@@ -160,12 +169,14 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
     );
   }, [activeGame?.analyzedMoves]);
 
+  const personalMistakes=useMemo(()=>keyMistakes(activeGame?.analyzedMoves??[],studyColor),[activeGame?.analyzedMoves,studyColor]);
   const liveAvailable=liveEvalText!==null;
   const historical=subMode==='history'&&!variationMode;
   const evalBarCp=liveAvailable?liveEvalCp:historical?(currentAnalyzedMove?.evalAfterCp??(ply===0?activeGame?.analyzedMoves?.[0]?.evalBeforeCp??null:null)):null;
   const evalBarMate=liveAvailable?liveEvalMate:historical?(currentAnalyzedMove?.mateAfter??(ply===0?activeGame?.analyzedMoves?.[0]?.mateBefore??null:null)):null;
 
   const arrows = useMemo<BoardArrow[]>(() => {
+    if(correction&&!correctionFeedback)return [];
     if (variationMode) return liveBestArrow ? [liveBestArrow] : [];
     if (liveBestArrow) return [liveBestArrow];
     const nextMove=activeGame?.analyzedMoves?.find(m=>m.ply===ply);
@@ -222,34 +233,42 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
     const abort=new AbortController(); analysisAbort.current?.abort(); analysisAbort.current=abort;
     setAnalyzing(true); setAnalysisError(null); setAnalysisProgress(0);
     setLiveBestArrow(null); setLiveEvalCp(null); setLiveEvalMate(null); setLiveEvalText(null);
-    const results:AnalyzedMove[]=[];
     const depth=deepReview?14:10, time=deepReview?800:320;
+    const old=activeGame.analyzedMoves??[];
+    const resumable=old.length>0&&old.length<parsedGame.movesUci.length&&old.every((m,i)=>m.ply===i&&m.uci===parsedGame.movesUci[i]&&m.reviewVersion===REVIEW_VERSION&&m.analysisMode===(deepReview?'deep':'normal'));
+    const results:AnalyzedMove[]=resumable?[...old]:[];
+    setAnalysisProgress(Math.round(results.length/parsedGame.movesUci.length*100));
     const evaluate=async(fen:string):Promise<EngineEvaluation[]>=>{
       const terminal=terminalEvaluation(fen);
       if(terminal)return [terminal];
-      const ev=await stockfishClient.analyze({fen,depth,movetimeMs:time,multiPv:2,signal:abort.signal});
+      const ev=await stockfishClient.analyze({fen,depth,movetimeMs:time,multiPv:3,cache:true,signal:abort.signal});
       if(!ev[0]||(ev[0].scoreCp===null&&ev[0].mateIn===null))throw new Error('Evaluación incompleta. Reintenta el análisis.');
       return ev;
     };
     try{
-      let before=await evaluate(parsedGame.fens[0]);
-      for(let i=0;i<parsedGame.movesUci.length;i++){
+      let before=await evaluate(parsedGame.fens[results.length]);
+      for(let i=results.length;i<parsedGame.movesUci.length;i++){
         if(abort.signal.aborted)throw new Error('Análisis cancelado.');
         const fenBefore=parsedGame.fens[i],fenAfter=parsedGame.fens[i+1];
         const uci=parsedGame.movesUci[i], color=fenBefore.split(' ')[1] as 'w'|'b';
         const after=await evaluate(fenAfter), best=before[0];
         const rating=assessMove({fenBefore,fenAfter,uci,before,after:after[0],book:knownBookPrefix(parsedGame.movesUci.slice(0,i+1))});
         const bestSan=tryPlayMove(fenBefore,best.bestMoveUci)?.move.san??null;
-        results.push({ply:i,san:parsedGame.movesSan[i],uci,fenBefore,fenAfter,color,
+        const bestValue=engineValue(best);
+        const acceptableUcis=before.filter(e=>bestValue!==null&&engineValue(e)!==null&&bestValue-engineValue(e)!<=35&&!!tryPlayMove(fenBefore,e.bestMoveUci)&&(best.mateIn===null||best.mateIn<=0||e.mateIn!==null&&e.mateIn>0)).map(e=>e.bestMoveUci);
+        const entry:AnalyzedMove={ply:i,san:parsedGame.movesSan[i],uci,fenBefore,fenAfter,color,
           evalBeforeCp:rating.whiteBeforeCp,evalAfterCp:rating.whiteAfterCp,mateBefore:rating.whiteBeforeMate,mateAfter:rating.whiteAfterMate,
           bestMoveUci:best.bestMoveUci,bestMoveSan:bestSan,cpLoss:rating.loss,classification:rating.classification,
-          accuracy:rating.accuracy,reviewVersion:REVIEW_VERSION,depth:best.depth,bestLine:best.pv,
-          pedagogicalNote:explainPlayedMoveContext(fenBefore,uci,best.bestMoveUci,rating.loss,after[0].mateIn===null?null:-after[0].mateIn)});
+          accuracy:rating.accuracy,reviewVersion:REVIEW_VERSION,depth:best.depth,bestLine:best.pv,replyLine:after[0].pv,acceptableUcis,analysisMode:deepReview?'deep':'normal',
+          pedagogicalNote:explainPlayedMoveContext(fenBefore,uci,best.bestMoveUci,rating.loss,after[0].mateIn===null?null:-after[0].mateIn)};
+        entry.learningSkill=criticalSkill(entry);
+        results.push(entry);
+        if(results.length%12===0&&results.length<parsedGame.movesUci.length)await onSaveAnalysis(activeGame.id,[...results]);
         before=after;
         setAnalysisProgress(Math.round((i+1)/parsedGame.movesUci.length*100));
       }
-      if(!abort.signal.aborted)onSaveAnalysis(activeGame.id,results);
-    }catch(e){if(!abort.signal.aborted)setAnalysisError(e instanceof Error?e.message:'Error durante el análisis.');}
+      if(!abort.signal.aborted)await onSaveAnalysis(activeGame.id,results);
+    }catch(e){if(results.length&&results.length<parsedGame.movesUci.length)await onSaveAnalysis(activeGame.id,[...results]);if(!abort.signal.aborted)setAnalysisError(e instanceof Error?e.message:'Error durante el análisis.');}
     finally{if(analysisAbort.current===abort){setAnalyzing(false); analysisAbort.current=null;}}
   };
 
@@ -294,6 +313,11 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
   const handleVariationMove = (move: {from: string; to: string; promotion?: string}) => {
     const played = tryPlayMove(currentFen, move);
     if (!played) return;
+    if(correction){
+      if(correctionFeedback)return;
+      const ok=[correction.bestMoveUci,...(correction.acceptableUcis??[])].includes(played.uci);
+      setCorrectionFeedback(ok?'¡Correcto! Encontraste una de las mejores alternativas verificadas.':'No coincide con las alternativas verificadas. Compara las líneas o vuelve a intentarlo; una jugada diferente puede requerir análisis más profundo.');
+    }
     setVariationMode(true);
     setVariationFen(played.nextFen);
     setVariationMoves((prev) => [...prev, played.move.san]);
@@ -305,6 +329,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
   };
 
   const exitVariation = () => {
+    setCorrection(null);setCorrectionFeedback(null);
     setVariationMode(false);
     setVariationFen(null);
     setVariationMoves([]);
@@ -318,6 +343,17 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
   const jumpToPly = (nextPly: number) => {
     exitVariation();
     setPly(nextPly);
+  };
+
+  const scrollBoard=()=>{if(window.innerWidth<768)document.getElementById('analysis-board-panel')?.scrollIntoView({block:'start',behavior:'auto'});};
+  const startCorrection=(m:AnalyzedMove)=>{
+    setPly(m.ply+1);setCorrection(m);setCorrectionFeedback(null);setOrientation(m.color);setVariationMode(true);setVariationFen(m.fenBefore);setVariationMoves([]);setVariationLastMove(null);setLiveBestArrow(null);setLiveEvalCp(null);setLiveEvalMate(null);setLiveEvalText(null);scrollBoard();
+  };
+  const showLine=(m:AnalyzedMove,kind:'best'|'reply',index:number)=>{
+     setCorrection(null);setCorrectionFeedback(null);setVariationMode(true);setOrientation(m.color);
+     const start=kind==='best'?m.fenBefore:m.fenAfter;
+     const line=legalLine(start,kind==='best'?m.bestLine??[]:m.replyLine??[]);
+     const step=line[index];setVariationFen(step?.fen??start);setVariationMoves(line.slice(0,index+1).map(x=>x.san));setVariationLastMove(step?{from:step.from,to:step.to}:null);setLiveBestArrow(null);setLiveEvalCp(null);setLiveEvalMate(null);setLiveEvalText(null);scrollBoard();
   };
 
   // Real SVG evaluation graph from Stockfish analyzed moves only
@@ -497,7 +533,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                 <ChessBoard
                   fen={currentFen}
                   orientation={orientation}
-                  interactive={variationMode}
+                  interactive={variationMode&&(!correction||!correctionFeedback)}
                   onMove={handleVariationMove}
                   lastMove={currentLastMove}
                   arrows={arrows}
@@ -509,6 +545,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
               </div>
             </div>
 
+            {correction&&<div role="status" className="rounded-xl border border-[#7853BA]/40 bg-[#1B2332] p-3 text-sm"><p className="font-semibold text-[#D6CDF5]">{correctionFeedback??'Corrige tu decisión: mueve una pieza sin mirar la solución.'}</p><p className="mt-1 text-xs text-[#98A4BA]">{SKILL_PROMPTS[correction.learningSkill??criticalSkill(correction)]}</p>{correctionFeedback&&<button className="mt-2 min-h-[44px] rounded-lg bg-[#D4AF37] px-3 font-semibold text-[#10141D]" onClick={()=>startCorrection(correction)}>Intentar de nuevo</button>}</div>}
             {/* Single compact replay + flip + variant row */}
             <div className="flex items-center justify-between gap-1">
               <div className="flex items-center gap-1">
@@ -698,6 +735,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                       PGN
                     </button>
                   </div>
+                  {activeGame?.analyzedMoves?.length&&activeGame.analyzedMoves.length<parsedGame.movesUci.length?<p className="mt-2 text-xs text-[#D4AF37]">Avance guardado: {activeGame.analyzedMoves.length}/{parsedGame.movesUci.length}. Reanuda con el mismo modo de análisis.</p>:null}
                   <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#98A4BA]">
                     <label className="flex items-center gap-2"><input type="checkbox" checked={deepReview} disabled={analyzing} onChange={e=>setDeepReview(e.target.checked)}/> Análisis profundo (más lento)</label>
                     {analyzing&&<button type="button" onClick={()=>analysisAbort.current?.abort()} className="rounded-lg border border-white/15 px-2 py-1.5">Cancelar</button>}
@@ -706,6 +744,8 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                 </div>
 
                 {activeGame && <GameReviewSummary game={activeGame} total={parsedGame.movesUci.length} onCategory={(category:MoveClassification,color)=>{const m=activeGame.analyzedMoves?.find(m=>m.classification===category&&m.color===color&&m.ply>=ply);const first=m??activeGame.analyzedMoves?.find(m=>m.classification===category&&m.color===color);if(first){jumpToPly(first.ply+1);if(window.innerWidth<768)document.getElementById('analysis-board-panel')?.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}}}/>}
+                {activeGame?.analyzedMoves?.length?<section className="rounded-xl border border-[#7853BA]/35 bg-[#1B2332] p-4"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Lección de tu partida</h2><select aria-label="Bando para entrenar" value={studyColor} onChange={e=>setStudyColor(e.target.value as 'w'|'b')} className="min-h-[40px] rounded-lg border border-white/10 bg-[#151B27] px-2 text-xs"><option value="w">Blancas</option><option value="b">Negras</option></select></div>
+                {personalMistakes.length?<><p className="mt-2 text-xs text-[#98A4BA]">Practica los {personalMistakes.length} momentos con mayor pérdida de evaluación. {activeGame.opponentType!=='imported'&&studyColor===activeGame.playerColor?'Los errores de una partida propia se envían automáticamente a Repasos al terminar el análisis.':'Tú eliges qué posiciones incorporar a Repasos.'}</p><div className="mt-2 space-y-2">{personalMistakes.map(m=><button key={m.ply} onClick={()=>startCorrection(m)} className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#151B27] px-3 py-2 text-left text-xs"><span><strong>{Math.floor(m.ply/2)+1}. {formatSanEs(m.san)}</strong><span className="ml-2 text-[#B497EE]">{SKILL_LABELS[m.learningSkill??criticalSkill(m)]}</span></span><span className="shrink-0 text-[#D4AF37]">Corregir ›</span></button>)}</div></>:<p className="mt-2 text-sm text-[#98A4BA]">No se detectaron errores críticos de este bando en las jugadas revisadas.</p>}</section>:null}
                 {/* Real eval chart (only rendered when Stockfish actually ran!) */}
                 {evalGraphPoints && (
                   <div className="rounded-xl border border-white/10 bg-[#1B2332] p-3">
@@ -754,7 +794,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                 )}
 
                 {/* Current move pedagogical detail + review/retry actions */}
-                {currentAnalyzedMove && currentAnalyzedMove.classification && (
+                {currentAnalyzedMove && currentAnalyzedMove.classification && (!correction||correctionFeedback) && (
                   <div className="rounded-xl border border-white/10 bg-[#1B2332] p-4">
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-mono font-semibold text-[#E6EBF5]">
@@ -771,6 +811,9 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                         {localizeNotationTextEs(currentAnalyzedMove.pedagogicalNote)}
                       </p>
                     )}
+                    <p className="mt-2 text-xs text-[#B497EE]">Habilidad: {SKILL_LABELS[currentAnalyzedMove.learningSkill??criticalSkill(currentAnalyzedMove)]}</p>
+                    {currentAnalyzedMove.replyLine?.length?<p className="mt-2 text-sm text-[#E6EBF5]">{explainReply(currentAnalyzedMove.fenAfter,currentAnalyzedMove.replyLine)}</p>:null}
+                    {(['best','reply'] as const).map(kind=>{const line=legalLine(kind==='best'?currentAnalyzedMove.fenBefore:currentAnalyzedMove.fenAfter,kind==='best'?currentAnalyzedMove.bestLine??[]:currentAnalyzedMove.replyLine??[]);return line.length?<div key={kind} className="mt-2"><p className="text-xs text-[#98A4BA]">{kind==='best'?'Mejor variante encontrada':'Respuesta a la jugada real'}</p><div className="mt-1 flex flex-wrap gap-1">{line.map((step,i)=><button key={i} onClick={()=>showLine(currentAnalyzedMove,kind,i)} className="min-h-[40px] rounded-md border border-white/10 bg-[#151B27] px-2 text-xs text-[#D4AF37]">{formatSanEs(step.san)}</button>)}</div></div>:null;})}
                     {currentAnalyzedMove.bestLine && currentAnalyzedMove.bestLine.length>0 && <button type="button" className="mt-2 rounded-lg border border-white/15 p-2 text-xs text-[#D4AF37]" onClick={()=>{setVariationMode(true);setVariationFen(currentAnalyzedMove.fenBefore);setVariationMoves([]);setVariationLastMove(null); const best=currentAnalyzedMove.bestMoveUci;setLiveBestArrow(best?{from:best.slice(0,2),to:best.slice(2,4),color:'emerald'}:null);setLiveEvalCp(null);setLiveEvalMate(null);setLiveEvalText(null);}}>Explorar mejor continuación · profundidad {currentAnalyzedMove.depth}</button>}
                     {currentAnalyzedMove.bestMoveSan && currentAnalyzedMove.bestMoveSan !== currentAnalyzedMove.san && (
                       <p className="mt-1 text-xs text-[#35C98A]">
@@ -785,11 +828,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                         <button
                           type="button"
                           onClick={() => {
-                            setVariationMode(true);
-                            setVariationFen(currentAnalyzedMove.fenBefore);
-                            setVariationMoves([]);
-                            setVariationLastMove(null);
-                            setLiveBestArrow(null);
+                            startCorrection(currentAnalyzedMove);
                           }}
                           className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-[#151B27] px-3 text-xs font-medium text-[#E6EBF5] hover:border-[#D4AF37]/50"
                         >
@@ -800,8 +839,8 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                           <button
                             type="button"
                             disabled={addedReviewPlys.includes(currentAnalyzedMove.ply)}
-                            onClick={() => {
-                              onAddMistakeToReview(currentAnalyzedMove);
+                            onClick={async() => {
+                              await onAddMistakeToReview(currentAnalyzedMove);
                               setAddedReviewPlys((p) => [...p, currentAnalyzedMove.ply]);
                             }}
                             className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-[#35C98A]/35 bg-[#35C98A]/10 px-3 text-xs font-medium text-[#35C98A] disabled:opacity-70"

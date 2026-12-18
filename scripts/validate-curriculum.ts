@@ -93,6 +93,17 @@ for (const lesson of PUBLISHED_LESSONS) {
       }
     }
 
+    if(ex.sequence){
+      const sequence=ex.sequence;let fen=ex.fen;
+      if(sequence.opponentReplies.length!==sequence.playerMoves.length-1)fail(`Secuencia incompleta: ${ex.id}`);
+      for(let i=0;i<sequence.playerMoves.length;i++){
+        const move=tryPlayMove(fen,sequence.playerMoves[i]);if(!move){fail(`Secuencia ilegal: ${ex.id}, paso ${i+1}`);break;}fen=move.nextFen;
+        if(sequence.opponentReplies[i]){
+          const reply=tryPlayMove(fen,sequence.opponentReplies[i]);if(!reply){fail(`Defensa ilegal: ${ex.id}`);break;}fen=reply.nextFen;
+        }
+      }
+      if(lesson.id==='u9-calculation-mate2'&&!new Chess(fen).isCheckmate())fail(`La secuencia no acaba en mate: ${ex.id}`);
+    }
     if (ex.hints.length !== 5) {
       fail(`Ejercicio ${ex.id} no tiene exactamente 5 niveles de pista (${ex.hints.length})`);
     }
@@ -167,6 +178,8 @@ for (const gg of GUIDED_GAMES) {
     continue;
   }
   const hist = chess.history({verbose: true});
+  const actual=chess.isCheckmate()?(chess.turn()==='b'?'1-0':'0-1'):chess.isDraw()?'1/2-1/2':'*';
+  if(actual!==gg.result)fail(`Resultado no coincide en ${gg.id}: ${gg.result} vs ${actual}`);
   if (hist.length !== gg.movesSan.length) {
     fail(`Partida guiada ${gg.id}: PGN tiene ${hist.length} plies, movesSan tiene ${gg.movesSan.length}`);
   }
@@ -174,7 +187,9 @@ for (const gg of GUIDED_GAMES) {
   for (let ply = 0; ply < hist.length; ply++) {
     const cp = gg.checkpoints.find((c) => c.ply === ply);
     if (cp) {
+      if(replay.turn()!==gg.playerColor)fail(`Checkpoint del bando incorrecto ${gg.id} ply ${ply}`);
       const norm = normalizeMoveToUci(replay.fen(), cp.expectedMoveSan);
+      if(norm!==hist[ply].from+hist[ply].to+(hist[ply].promotion??''))fail(`Checkpoint no coincide con el PGN ${gg.id} ply ${ply}`);
       if (!norm) {
         fail(`Checkpoint ilegal en ${gg.id} ply ${ply}: ${cp.expectedMoveSan}`);
       }
