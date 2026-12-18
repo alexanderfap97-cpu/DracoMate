@@ -439,7 +439,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
           : `Negras +${Math.abs(material.diff)}`;
 
     return (
-      <div className="mx-auto w-full min-w-0 max-w-5xl overflow-x-clip px-3 py-2.5 sm:px-6 sm:py-4">
+      <div className="mx-auto w-full min-w-0 max-w-[1320px] overflow-x-clip px-3 py-2.5 sm:px-6 sm:py-4">
         <div className="mb-2 flex min-w-0 items-center justify-between gap-2 sm:mb-3">
           <button
             type="button"
@@ -474,16 +474,16 @@ export const PlayView: React.FC<PlayViewProps> = ({
           </button>
         </div>
 
-        <div className="grid min-w-0 grid-cols-1 gap-2.5 sm:gap-5 md:grid-cols-[minmax(0,440px)_1fr] md:items-start lg:grid-cols-[minmax(0,480px)_1fr]">
+        <div className="chess-workbench">
           {/* Mobile compact opponent status strip above the board */}
           <div className="flex min-w-0 items-center gap-2.5 rounded-xl border border-white/8 bg-[#151B27] px-3 py-1.5 md:hidden">
             {opponentType === 'bot' && <BotAvatar bot={selectedBot} size="sm" />}
-            <p className="min-w-0 flex-1 truncate text-xs text-[#E6EBF5]/90">
+            <p className="min-w-0 flex-1 text-[13px] leading-relaxed text-[#E6EBF5]/90">
               {dialogue ? `“${dialogue}”` : opponentType === 'bot' ? selectedBot.title : `Stockfish · Nivel ${freeDepth}`}
             </p>
           </div>
 
-          <div className="mx-auto w-full min-w-0 max-w-[min(100%,calc(100dvh-295px),480px)] md:max-w-[min(100%,calc(100dvh-220px),480px)]">
+          <div className="chess-board-column">
             <ChessBoard
               fen={fen}
               orientation={orientation}
@@ -657,7 +657,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
   if (activeGuided) {
     const done = guidedPly >= activeGuided.movesSan.length;
     return (
-      <div className="mx-auto w-full min-w-0 max-w-5xl overflow-x-clip px-3 py-3.5 sm:px-6 sm:py-4">
+      <div className="mx-auto w-full min-w-0 max-w-[1320px] overflow-x-clip px-3 py-3.5 sm:px-6 sm:py-4">
         <div className="mb-3 flex min-w-0 items-center justify-between gap-2">
           <button
             type="button"
@@ -672,8 +672,8 @@ export const PlayView: React.FC<PlayViewProps> = ({
           </span>
         </div>
 
-        <div className="grid min-w-0 grid-cols-1 gap-3 sm:gap-5 md:grid-cols-[minmax(0,440px)_1fr] md:items-start lg:grid-cols-[minmax(0,480px)_1fr]">
-          <div className="mx-auto w-full min-w-0 max-w-[min(100%,calc(100dvh-285px),480px)] md:max-w-[min(100%,calc(100dvh-220px),480px)]">
+        <div className="chess-workbench">
+          <div className="chess-board-column">
             <ChessBoard
               fen={guidedFen}
               orientation={activeGuided.playerColor}
@@ -795,7 +795,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
 
   // Lobby Setup
   return (
-    <div className="mx-auto w-full min-w-0 max-w-5xl space-y-4 overflow-x-clip px-3 py-3.5 sm:space-y-5 sm:px-6 lg:py-6">
+    <div className="mx-auto w-full min-w-0 max-w-[1320px] space-y-4 overflow-x-clip px-3 py-3.5 sm:space-y-5 sm:px-6 lg:py-6">
       <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <h1 className="font-display-serif text-2xl font-bold text-[#E6EBF5]">Jugar</h1>
@@ -882,13 +882,13 @@ export const PlayView: React.FC<PlayViewProps> = ({
 
       {mode === 'bots' && <p className="text-xs text-[#98A4BA]">Fuerza objetivo orientativa; no equivale a Elo oficial de Chess.com. Los rivales tienen distinta búsqueda, tolerancia de errores y personalidad.</p>}
       {mode === 'bots' && (
-        <div className="grid min-w-0 grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3.5 lg:grid-cols-4">
+        <div className="grid min-w-0 grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
           {ACADEMY_BOTS.map((bot) => (
             <button
               key={bot.id}
               type="button"
               onClick={() => startNewGame('bot', bot)}
-              className="group flex min-w-0 items-center justify-between gap-3 overflow-hidden rounded-2xl border border-white/10 bg-[#1B2332] p-3.5 text-left transition duration-150 hover:border-[#D4AF37]/60 hover:bg-[#20293B] sm:flex-col sm:items-stretch sm:justify-between sm:p-4 sm:hover:-translate-y-0.5"
+              className="group flex min-w-0 items-center justify-between gap-3 overflow-hidden rounded-2xl border border-white/10 bg-[#1B2332] p-4 text-left transition duration-150 hover:border-[#D4AF37]/60 hover:bg-[#20293B] sm:flex-col sm:items-stretch sm:justify-between sm:p-4 sm:hover:-translate-y-0.5"
             >
               <div className="flex min-w-0 flex-1 items-center gap-3 sm:block">
                 <div className="shrink-0 sm:flex sm:items-start sm:justify-between sm:gap-2">
@@ -909,7 +909,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
                   <div className="truncate text-xs text-[#98A4BA]">
                     {bot.title} · {BOT_STYLE_LABELS[bot.style] ?? bot.style}
                   </div>
-                  <p className="mt-1 line-clamp-2 text-xs leading-snug text-[#E6EBF5]/75 sm:mt-2 sm:line-clamp-none sm:leading-relaxed">
+                  <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-[#E6EBF5]/85 sm:mt-2 sm:line-clamp-none sm:leading-relaxed">
                     {bot.personality}
                   </p>
                 </div>

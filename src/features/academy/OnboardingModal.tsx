@@ -109,7 +109,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
           <div className="w-full overflow-hidden rounded-2xl border border-[#D4AF37]/25 bg-[#1B2332] shadow-2xl">
             <div className="relative h-48 sm:h-60 w-full overflow-hidden bg-[#10141D]">
               <img
-                src="/src/assets/images/academy_hero_banner_1797614811214.jpg"
+                src="/art/academy_hero_banner_1797614811214.webp"
                 alt="Fortaleza de la Academia del Dragón sobre acantilados de obsidiana"
                 referrerPolicy="no-referrer"
                 className="h-full w-full object-cover"

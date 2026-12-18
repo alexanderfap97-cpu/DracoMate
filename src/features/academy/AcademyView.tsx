@@ -156,7 +156,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                 <button
                   key={lesson.id}
                   type="button"
-                  onClick={() => onStartLesson(lesson)}
+                  onClick={() => onStartLesson(lesson,activeLesson?.lessonId===lesson.id?activeLesson.exerciseIndex:0)}
                   className={`group flex min-h-[68px] w-full min-w-0 max-w-full items-center justify-between gap-3 overflow-hidden rounded-xl border p-3 text-left transition duration-150 sm:min-h-[76px] sm:p-3.5 sm:hover:-translate-y-0.5 ${
                     isDone
                       ? 'border-[#35C98A]/35 bg-[#35C98A]/8 hover:border-[#35C98A]/65'
@@ -175,10 +175,10 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                         </>
                       ) : null}
                     </div>
-                    <div className="mt-0.5 break-words text-sm font-semibold leading-snug text-[#E6EBF5] sm:mt-1 sm:truncate">
+                    <div className="mt-0.5 break-words text-sm font-semibold leading-snug text-[#E6EBF5] sm:mt-1">
                       {lesson.title}
                     </div>
-                    <div className="mt-0.5 line-clamp-1 text-xs leading-snug text-[#98A4BA] sm:truncate">
+                    <div className="mt-0.5 text-xs leading-relaxed text-[#B0BBD0]">
                       {inProgress ? 'En progreso · reanudar' : lesson.subtitle}
                     </div>
                   </div>
@@ -205,12 +205,12 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
   };
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-5xl space-y-4 overflow-x-clip px-3 py-3 sm:space-y-6 sm:px-6 lg:py-6">
+    <div className="mx-auto w-full min-w-0 max-w-[1320px] space-y-4 overflow-x-clip px-3 py-3 sm:space-y-6 sm:px-6 lg:py-6">
       {/* Compact Game-First Hero Banner */}
       <section className="relative min-w-0 overflow-hidden rounded-2xl border border-[#D4AF37]/25 bg-[#1B2332] shadow-[0_16px_44px_-22px_rgba(0,0,0,0.85)]">
         {/* Mobile ambient art backdrop so hero stays compact */}
         <img
-          src="/src/assets/images/academy_hero_banner_1797614811214.jpg"
+          src="/art/academy_hero_banner_1797614811214.webp"
           alt=""
           aria-hidden="true"
           referrerPolicy="no-referrer"
@@ -242,11 +242,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                 </span>{' '}
                 lecciones completadas ({overallPct}%).
               </p>
-              <p className="mt-1.5 truncate text-xs text-[#98A4BA] lg:hidden">
-                {resumeTarget
-                  ? `Siguiente: ${resumeTarget.title}`
-                  : `${completedCount}/${PUBLISHED_LESSONS.length} lecciones completadas`}
-              </p>
+              <p className="mt-3 text-sm leading-snug text-[#E6EBF5]"><span className="text-[#98A4BA]">Siguiente: </span>{nextLessonTarget.title}</p>
               <div className="mt-2.5 max-w-sm lg:mt-3">
                 <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#10141D]">
                   <div
@@ -281,10 +277,10 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                 type="button"
                 onClick={onOpenPlacement}
                 aria-label="Evaluación de nivel"
-                className="inline-flex min-h-[46px] shrink-0 items-center justify-center gap-2 rounded-xl border border-white/15 bg-[#151B27]/90 px-3.5 text-sm font-medium text-[#E6EBF5] transition duration-150 hover:border-[#D4AF37]/45 active:scale-[0.99] lg:px-4"
+                className="inline-flex min-h-[46px] shrink-0 items-center justify-center gap-2 rounded-xl border border-white/15 bg-[#151B27]/90 px-2.5 text-xs font-medium sm:px-3.5 sm:text-sm text-[#E6EBF5] transition duration-150 hover:border-[#D4AF37]/45 active:scale-[0.99] lg:px-4"
               >
                 <Compass className="h-4 w-4 shrink-0 text-[#D4AF37]" />
-                <span className="hidden sm:inline">Evaluación</span>
+                <span className="inline">Evaluación</span>
               </button>
             </div>
 
@@ -308,7 +304,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
 
           <div className="relative hidden min-h-[210px] lg:block lg:min-h-full">
             <img
-              src="/src/assets/images/academy_hero_banner_1797614811214.jpg"
+              src="/art/academy_hero_banner_1797614811214.webp"
               alt="Fortaleza de DracoMate"
               referrerPolicy="no-referrer"
               className="h-full w-full object-cover object-center"
@@ -319,6 +315,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
       </section>
 
       {/* Mobile-first Focused Unit Selector — all 12 units visible with zero scrollbar */}
+      <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_280px] 2xl:grid-cols-[minmax(0,1fr)_300px]">
       <section aria-label="Camino de aprendizaje" className="min-w-0 space-y-3">
         <div className="flex items-center justify-between gap-3 border-b border-white/8 pb-2">
           <div className="flex min-w-0 items-baseline gap-2">
@@ -332,7 +329,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
           <button
             type="button"
             onClick={() => setShowAllMap((v) => !v)}
-            className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-[#D4AF37] transition hover:bg-[#D4AF37]/10 lg:hidden"
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-[#D4AF37] transition hover:bg-[#D4AF37]/10 lg:hidden"
           >
             <LayoutGrid className="h-3.5 w-3.5" />
             <span>{showAllMap ? 'Vista enfocada' : 'Ver todas'}</span>
@@ -365,7 +362,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                   aria-selected={isSelected}
                   aria-label={`Unidad ${unit.order}: ${unit.title}`}
                   onClick={() => setSelectedUnitId(unit.id)}
-                  className={`relative flex min-h-[42px] flex-col items-center justify-center overflow-hidden rounded-lg font-mono text-xs font-semibold tabular-nums transition duration-150 active:scale-95 ${
+                  className={`relative flex min-h-[44px] flex-col items-center justify-center overflow-hidden rounded-lg font-mono text-xs font-semibold tabular-nums transition duration-150 active:scale-95 ${
                     isSelected
                       ? 'bg-[#D4AF37] text-[#10141D] shadow-sm'
                       : allDone
@@ -398,7 +395,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
               onClick={() =>
                 setSelectedUnitId(CURRICULUM_UNITS[Math.max(0, selectedUnitIdx - 1)].id)
               }
-              className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1 rounded-xl border border-white/8 bg-[#151B27] px-3 text-xs font-medium text-[#E6EBF5] transition hover:border-white/20 disabled:opacity-35"
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1 rounded-xl border border-white/8 bg-[#151B27] px-3 text-xs font-medium text-[#E6EBF5] transition hover:border-white/20 disabled:opacity-35"
             >
               <ChevronLeft className="h-4 w-4 shrink-0" />
               <span>Anterior</span>
@@ -411,7 +408,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                   CURRICULUM_UNITS[Math.min(CURRICULUM_UNITS.length - 1, selectedUnitIdx + 1)].id,
                 )
               }
-              className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1 rounded-xl border border-white/8 bg-[#151B27] px-3 text-xs font-medium text-[#E6EBF5] transition hover:border-white/20 disabled:opacity-35"
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1 rounded-xl border border-white/8 bg-[#151B27] px-3 text-xs font-medium text-[#E6EBF5] transition hover:border-white/20 disabled:opacity-35"
             >
               <span>Siguiente</span>
               <ChevronRight className="h-4 w-4 shrink-0" />
@@ -438,7 +435,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
             const isRecommended = profile.recommendedUnitId === unit.id;
 
             return (
-              <div key={unit.id} className="relative min-w-0">
+              <div id={`map-${unit.id}`} key={unit.id} className="relative min-w-0 scroll-mt-5">
                 <div
                   aria-hidden="true"
                   className={`pointer-events-none absolute -left-[27px] top-7 hidden h-3 w-3 rounded-full border-2 sm:block ${
@@ -455,6 +452,27 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
           })}
         </div>
       </section>
+      <aside className="hidden min-w-0 self-start xl:block xl:sticky xl:top-5">
+        <div className="rounded-2xl border border-white/10 bg-[#151B27] p-4">
+          <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
+            <h2 className="font-sans text-base font-semibold">Mapa de la academia</h2>
+            <Compass className="h-5 w-5 text-[#D4AF37]" />
+          </div>
+          <nav aria-label="Acceso directo a unidades" className="mt-2 space-y-1">
+            {CURRICULUM_UNITS.map(unit=>{
+              const lessons=PUBLISHED_LESSONS.filter(l=>l.unitId===unit.id);
+              const completed=lessons.filter(l=>lessonProgressMap.get(l.id)?.status==='completed').length;
+              const current=nextLessonTarget.unitId===unit.id;
+              return <button key={unit.id} onClick={()=>document.getElementById(`map-${unit.id}`)?.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})} className={`flex min-h-[42px] w-full items-center gap-2.5 rounded-lg px-2 text-left text-xs hover:bg-white/5 ${current?'bg-[#D4AF37]/10 text-[#D4AF37]':'text-[#B0BBD0]'}`}>
+                <span className="font-mono font-semibold tabular-nums" style={{color:unit.accentColor}}>{String(unit.order).padStart(2,'0')}</span>
+                <span className="flex-1 leading-snug">{unit.title}</span>
+                <span className="font-mono tabular-nums">{completed}/{lessons.length}</span>
+              </button>;
+            })}
+          </nav>
+        </div>
+      </aside>
+      </div>
     </div>
   );
 };

@@ -9,6 +9,7 @@ export default defineConfig({
   use: {
     baseURL: process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:4173',
     trace: 'on-first-retry',
+    launchOptions: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? {executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,args:['--no-sandbox','--disable-dev-shm-usage']} : {},
   },
   webServer: process.env.PLAYWRIGHT_BASE_URL
     ? undefined
@@ -25,7 +26,7 @@ export default defineConfig({
     },
     {
       name: 'tablet-768',
-      use: {...devices['iPad Mini'], viewport: {width: 768, height: 1024}},
+      use: {...devices['iPad Mini'], defaultBrowserType:'chromium', viewport: {width: 768, height: 1024}},
     },
     {
       name: 'mobile-430',
@@ -33,7 +34,7 @@ export default defineConfig({
     },
     {
       name: 'mobile-390',
-      use: {...devices['iPhone 13'], viewport: {width: 390, height: 844}},
+      use: {...devices['iPhone 13'], defaultBrowserType:'chromium', viewport: {width: 390, height: 844}},
     },
     {
       name: 'mobile-360',
