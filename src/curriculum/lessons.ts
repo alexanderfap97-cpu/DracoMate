@@ -1,4 +1,5 @@
 import type {LessonDefinition} from '../types/index.ts';
+import {CALCULATION_LESSON} from './calculation.ts';
 import {EXPANSION_LESSONS} from './lessonsExpansion.ts';
 
 /**
@@ -2410,5 +2411,6 @@ export const PUBLISHED_LESSONS: LessonDefinition[] = [
     ],
   },
   ...EXPANSION_LESSONS,
+  CALCULATION_LESSON,
 ];
 

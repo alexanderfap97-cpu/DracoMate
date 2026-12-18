@@ -134,7 +134,7 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
   {
     id: 'unidad_completa',
     title: 'Maestro de unidad',
-    description: 'Completa las 6 lecciones de una unidad entera.',
+    description: 'Completa todas las lecciones publicadas de una unidad.',
     xpReward: 120,
     crystalReward: 40,
   },
@@ -181,6 +181,9 @@ export function getDailyAndWeeklyMissions(profile: UserProfileRecord) {
   const dailyXp = profile.dailyXpDate === today ? profile.dailyXpEarned : 0;
   const weeklyLessons = profile.weeklyKey === week ? profile.weeklyLessonsDone : 0;
 
+  const dailyPuzzles=profile.dailyPuzzlesDate===today?profile.dailyPuzzles??0:0;
+  const dailyReviews=profile.dailyReviewsDate===today?profile.dailyReviews??0:0;
+  const weeklyGames=profile.weeklyGamesKey===week?profile.weeklyGames??0:0;
   return {
     daily: [
       {
@@ -194,11 +197,12 @@ export function getDailyAndWeeklyMissions(profile: UserProfileRecord) {
       {
         id: 'daily-puzzles',
         title: 'Calentamiento táctico',
-        description: 'Resuelve al menos 3 problemas acumulados.',
-        progress: Math.min(3, profile.totalPuzzlesSolved),
+        description: 'Resuelve 3 problemas nuevos hoy.',
+        progress: Math.min(3,dailyPuzzles),
         target: 3,
-        completed: profile.totalPuzzlesSolved >= 3,
+        completed: dailyPuzzles>=3,
       },
+      {id:'daily-review',title:'Memoria de dragón',description:'Resuelve 2 repasos sin pistas hoy, si tienes pendientes.',progress:Math.min(2,dailyReviews),target:2,completed:dailyReviews>=2},
     ],
     weekly: [
       {
@@ -213,9 +217,9 @@ export function getDailyAndWeeklyMissions(profile: UserProfileRecord) {
         id: 'weekly-games',
         title: 'Práctica en el tablero real',
         description: 'Termina 2 partidas contra los bots o Stockfish.',
-        progress: Math.min(2, profile.totalGamesPlayed),
+        progress: Math.min(2,weeklyGames),
         target: 2,
-        completed: profile.totalGamesPlayed >= 2,
+        completed: weeklyGames>=2,
       },
     ],
   };

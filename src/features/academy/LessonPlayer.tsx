@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -10,6 +10,8 @@ import {
 import {ChessBoard} from '../../components/chess/ChessBoard.tsx';
 import {MentorCard} from '../../components/mentors/MentorCard.tsx';
 import {pickMentorLine} from '../../components/mentors/mentorData.ts';
+import {Chess} from 'chess.js';
+import {legalLine,explainReply, type EvidenceQuality} from '../../services/learning.ts';
 import {playSound, triggerHaptic} from '../../services/audio.ts';
 import {
   localizeNotationTextEs,
@@ -21,6 +23,7 @@ import type {
   BoardArrow,
   BoardThemeDefinition,
   LessonDefinition,
+  LessonExercise,
   LessonMachineState,
   MentorMood,
   SquareHighlight,
@@ -29,7 +32,8 @@ import type {
 interface LessonPlayerProps {
   lesson: LessonDefinition;
   initialExerciseIndex?: number;
-  initialProgress?: {correctCount:number;errorCount:number;hintsUsed:number};
+  initialProgress?: {correctCount:number;errorCount:number;hintsUsed:number;independentCount?:number;currentHadError?:boolean;currentHintLevel?:number};
+  previouslyCompleted?:boolean;
   boardTheme: BoardThemeDefinition;
   showCoordinates: boolean;
   showLegalMoves: boolean;
@@ -42,21 +46,14 @@ interface LessonPlayerProps {
     exerciseIndex: number;
     correctCount: number;
     errorCount: number;
-    hintsUsed: number;
+    hintsUsed: number; independentCount?:number; currentHadError?:boolean; currentHintLevel?:number;
   }) => void;
-  onRecordAttempt: (payload: {
-    skill: LessonDefinition['skill'];
-    wasCorrect: boolean;
-    exerciseId: string;
-    fen: string;
-    solutionUci: string;
-    prompt: string;
-    explanation: string;
-  }) => void;
+  onRecordAttempt:(payload:{skill:LessonDefinition['skill'];wasCorrect:boolean;exercise:LessonExercise;quality:EvidenceQuality})=>void;
   onComplete: (result: {
     lesson: LessonDefinition;
     accuracy: number;
     hintsUsed: number;
+    passed:boolean;
   }) => void;
 }
 
@@ -64,6 +61,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   lesson,
   initialExerciseIndex = 0,
   initialProgress,
+  previouslyCompleted=false,
   boardTheme,
   showCoordinates,
   showLegalMoves,
@@ -76,12 +74,19 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   onComplete,
 }) => {
   const [machineState, setMachineState] = useState<LessonMachineState>(
-    initialExerciseIndex > 0 ? 'AWAITING_INPUT' : 'INTRO',
+    initialProgress || initialExerciseIndex > 0 ? 'AWAITING_INPUT' : 'INTRO',
   );
   const [exerciseIndex, setExerciseIndex] = useState(
     Math.min(initialExerciseIndex, lesson.exercises.length - 1),
   );
-  const [hintLevel, setHintLevel] = useState(0);
+  const [hintLevel, setHintLevel] = useState(initialProgress?.currentHintLevel??0);
+  const [currentHadError,setCurrentHadError]=useState(initialProgress?.currentHadError??false);
+  const [independentCount,setIndependentCount]=useState(initialProgress?.independentCount??0);
+  const [sequenceIndex,setSequenceIndex]=useState(0);
+  const replyTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+  const [demo,setDemo]=useState(false);
+  const firstRender=useRef(true);
+  useEffect(()=>()=>{if(replyTimer.current)clearTimeout(replyTimer.current);},[]);
   const [displayFen, setDisplayFen] = useState(lesson.exercises[Math.min(initialExerciseIndex, lesson.exercises.length - 1)].fen);
   const [lastMove, setLastMove] = useState<{from: string; to: string} | null>(null);
   const [selectedSquares, setSelectedSquares] = useState<string[]>([]);
@@ -98,7 +103,8 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     setDisplayFen(exercise.fen);
     setLastMove(null);
     setSelectedSquares([]);
-    setHintLevel(0);
+    if(!firstRender.current){setHintLevel(0);setCurrentHadError(false);}
+    firstRender.current=false;setSequenceIndex(0);
     setAnsweredCurrentCorrectly(false);
     setCurrentMessage(exercise.prompt);
     setMentorMood('thinking');
@@ -111,26 +117,26 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
         exerciseIndex,
         correctCount,
         errorCount,
-        hintsUsed: totalHintsUsed,
+        hintsUsed: totalHintsUsed, independentCount, currentHadError,currentHintLevel:hintLevel,
       });
     }
-  }, [exerciseIndex, correctCount, errorCount, totalHintsUsed, machineState, lesson.id, onProgressTick]);
+  }, [exerciseIndex, correctCount, errorCount, totalHintsUsed, machineState, lesson.id, onProgressTick,independentCount,currentHadError,hintLevel]);
 
   const activeHighlights = useMemo<SquareHighlight[]>(() => {
     const list: SquareHighlight[] = [...(exercise.highlights ?? [])];
-    if (hintLevel >= 3 && exercise.hintPieceSquare) {
+    if (sequenceIndex===0 && hintLevel >= 3 && exercise.hintPieceSquare) {
       list.push({square: exercise.hintPieceSquare, color: 'violet'});
     }
     return list;
-  }, [exercise, hintLevel]);
+  }, [exercise, hintLevel,sequenceIndex]);
 
   const activeArrows = useMemo<BoardArrow[]>(() => {
     const list: BoardArrow[] = [...(exercise.arrows ?? [])];
-    if (hintLevel >= 4 && exercise.hintArrow) {
+    if (sequenceIndex===0 && hintLevel >= 4 && exercise.hintArrow) {
       list.push(exercise.hintArrow);
     }
     return list;
-  }, [exercise, hintLevel]);
+  }, [exercise, hintLevel,sequenceIndex]);
 
   const handleSuccess = (customMessage?: string) => {
     setMachineState('FEEDBACK_CORRECT');
@@ -141,19 +147,12 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     );
     if (!answeredCurrentCorrectly) {
       setCorrectCount((c) => c + 1);
+      if(!currentHadError&&hintLevel===0)setIndependentCount(c=>c+1);
       setAnsweredCurrentCorrectly(true);
     }
     playSound('success', soundEnabled);
     triggerHaptic(20, hapticsEnabled);
-    onRecordAttempt({
-      skill: lesson.skill,
-      wasCorrect: true,
-      exerciseId: exercise.id,
-      fen: exercise.fen,
-      solutionUci: normalizeMoveToUci(exercise.fen,exercise.solutions?.[0]??'')??'',
-      prompt: exercise.prompt,
-      explanation: exercise.successExplanation,
-    });
+    onRecordAttempt({skill:lesson.skill,wasCorrect:true,exercise,quality:currentHadError||hintLevel>0?0.5:1});
   };
 
   const handleWrong = (customMessage?: string) => {
@@ -164,17 +163,10 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
         `${pickMentorLine(lesson.mentorId, 'mistakeLines', errorCount)} ${exercise.errorExplanation}`,
     );
     setErrorCount((e) => e + 1);
+    setCurrentHadError(true);
     playSound('error', soundEnabled);
     triggerHaptic([30, 40, 30], hapticsEnabled);
-    onRecordAttempt({
-      skill: lesson.skill,
-      wasCorrect: false,
-      exerciseId: exercise.id,
-      fen: exercise.fen,
-      solutionUci: normalizeMoveToUci(exercise.fen,exercise.solutions?.[0]??'')??'',
-      prompt: exercise.prompt,
-      explanation: exercise.errorExplanation,
-    });
+    onRecordAttempt({skill:lesson.skill,wasCorrect:false,exercise,quality:0});
   };
 
   const handleBoardMove = (move: {from: string; to: string; promotion?: string}) => {
@@ -182,6 +174,19 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     const played = tryPlayMove(displayFen, move);
     if (!played) return;
 
+    if(exercise.sequence){
+      const expected=normalizeMoveToUci(displayFen,exercise.sequence.playerMoves[sequenceIndex]??'');
+      setDisplayFen(played.nextFen);setLastMove({from:played.move.from,to:played.move.to});
+      if(played.uci!==expected&&!(sequenceIndex===exercise.sequence.playerMoves.length-1&&isMoveMateInOne(displayFen,played.uci))){
+        handleWrong(sequenceIndex>0?'La respuesta del rival ya está en el tablero. Ahora busca el mate. Reinicia y repite la combinación.':undefined);return;
+      }
+      if(sequenceIndex===exercise.sequence.playerMoves.length-1){handleSuccess();return;}
+      const reply=tryPlayMove(played.nextFen,exercise.sequence.opponentReplies[sequenceIndex]);
+      if(!reply){handleWrong('No se pudo verificar esta variante.');return;}
+      setMachineState('OPPONENT_REPLY');setCurrentMessage('Observa la defensa forzada del adversario.');
+      replyTimer.current=setTimeout(()=>{replyTimer.current=null;setDisplayFen(reply.nextFen);setLastMove({from:reply.move.from,to:reply.move.to});setSequenceIndex(i=>i+1);setMachineState('AWAITING_INPUT');setCurrentMessage('La defensa es obligatoria. Da mate ahora.');},animationsEnabled?400:100);
+      return;
+    }
     const acceptedSet = new Set(
       [...exercise.solutions, ...(exercise.acceptableAlternatives ?? [])]
         .map((m) => normalizeMoveToUci(exercise.fen, m))
@@ -194,7 +199,10 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     if (acceptedSet.has(played.uci) || (exercise.type==='checkmate'&&isMoveMateInOne(exercise.fen,played.uci))) {
       handleSuccess();
     } else {
-      handleWrong();
+      const c=new Chess(played.nextFen);
+      const punishment=c.moves({verbose:true}).find(m=>m.san.endsWith('#'))??c.moves({verbose:true}).find(m=>m.to===played.move.to&&m.captured&&m.captured!=='p');
+      const concrete=punishment?explainReply(played.nextFen,[punishment.from+punishment.to+(punishment.promotion??'')])?.replace('La respuesta del motor es','Una respuesta legal es')?.replace('La respuesta principal del motor es','Una respuesta legal es'):null;
+      handleWrong([exercise.commonMistakeMove&&normalizeMoveToUci(exercise.fen,exercise.commonMistakeMove)===played.uci?exercise.commonMistakeFeedback:exercise.errorExplanation,concrete].filter(Boolean).join(' '));
     }
   };
 
@@ -235,7 +243,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   const handleRetryPosition = () => {
     setDisplayFen(exercise.fen);
     setLastMove(null);
-    setSelectedSquares([]);
+    setSelectedSquares([]);setSequenceIndex(0);
     setMachineState('AWAITING_INPUT');
     setMentorMood('thinking');
     setCurrentMessage(exercise.prompt);
@@ -247,19 +255,15 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     setHintLevel(next);
     setTotalHintsUsed((h) => h + 1);
     setMentorMood('neutral');
-    setCurrentMessage(
-      `Pista ${next}/5: ${exercise.hints[next - 1]}`,
-    );
+    setCurrentMessage(sequenceIndex>0?'Busca el jaque mate ahora que el rival se ha defendido.':`Pista ${next}/5: ${exercise.hints[next - 1]}`);
   };
 
   const handleAdvance = () => {
     if (exerciseIndex + 1 >= lesson.exercises.length) {
-      const accuracy = Math.round(
-        (correctCount / Math.max(lesson.exercises.length, correctCount + errorCount)) * 100,
-      );
+      const accuracy = Math.round(independentCount/lesson.exercises.length*100);
       setMachineState('SUMMARY');
       playSound('victory', soundEnabled);
-      onComplete({lesson, accuracy: Math.min(100, accuracy), hintsUsed: totalHintsUsed});
+      onComplete({lesson, accuracy: Math.min(100, accuracy), hintsUsed: totalHintsUsed,passed:correctCount>=Math.ceil(lesson.exercises.length*.8)});
     } else {
       setExerciseIndex((i) => i + 1);
       setMachineState('AWAITING_INPUT');
@@ -268,9 +272,10 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
 
   const accuracyDisplay = Math.min(
     100,
-    Math.round((correctCount / Math.max(1, lesson.exercises.length)) * 100),
+    Math.round((independentCount / Math.max(1, lesson.exercises.length)) * 100),
   );
 
+  const passed=correctCount>=Math.ceil(lesson.exercises.length*.8);
   const isPracticeActive = machineState !== 'INTRO' && machineState !== 'SUMMARY';
 
   return (
@@ -349,6 +354,8 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             </ul>
           </div>
 
+          <button type="button" onClick={()=>{setDemo(v=>!v);setCurrentHadError(true);}} className="mt-4 min-h-[44px] w-full rounded-xl border border-[#D4AF37]/30 text-sm text-[#D4AF37]">{demo?'Ocultar ejemplo':'Ver un ejemplo resuelto (opcional)'}</button>
+          {demo&&<div className="mt-3 space-y-2"><ChessBoard fen={exercise.fen} orientation={exercise.orientation} allowedColor={exercise.orientation} interactive={false} arrows={exercise.hintArrow?[exercise.hintArrow]:[]} highlights={exercise.targetSquares?.map(square=>({square,color:'emerald' as const}))??(exercise.hintPieceSquare?[{square:exercise.hintPieceSquare,color:'emerald'}]:[])} theme={boardTheme} showCoordinates={showCoordinates} showLegalMoves={false} animationsEnabled={false}/><p className="text-sm text-[#E6EBF5]">{localizeNotationTextEs(exercise.successExplanation)}</p><p className="text-xs text-[#98A4BA]">Este ejemplo guiado no contará como un acierto independiente.</p></div>}
           <button
             type="button"
             onClick={() => setMachineState('AWAITING_INPUT')}
@@ -366,7 +373,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
           {/* The learner reads the challenge before touching the board on small screens. */}
           {<div className="rounded-xl border border-[#D4AF37]/20 bg-[#1B2332] p-3 text-sm leading-relaxed text-[#E6EBF5] md:hidden">
             <div className="mb-1 text-xs font-semibold text-[#D4AF37]">{localizeNotationTextEs(exercise.title)}</div>
-            {localizeNotationTextEs(exercise.prompt)}
+            {sequenceIndex>0?'Completa el jaque mate.':localizeNotationTextEs(exercise.prompt)}
           </div>}
           {/* Always-visible board */}
           <div className="chess-board-column">
@@ -542,7 +549,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
               <Award className="h-6 w-6" />
             </div>
             <div>
-              <div className="text-xs text-[#35C98A]">Lección completada</div>
+              <div className="text-xs text-[#35C98A]">{passed?'Lección completada':'Práctica realizada · sigue reforzando'}</div>
               <h2 className="text-xl font-bold text-[#E6EBF5]">
                 {localizeNotationTextEs(lesson.title)}
               </h2>
@@ -552,7 +559,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
           <div className="mt-5 grid min-w-0 grid-cols-3 gap-2 text-center sm:gap-3">
             <div className="min-w-0 overflow-hidden rounded-xl bg-[#151B27] p-2.5 sm:p-3">
               <div className="font-mono text-base font-bold tabular-nums text-[#D4AF37] sm:text-lg">
-                +{lesson.xpReward}
+                +{passed&&!previouslyCompleted?lesson.xpReward:0}
               </div>
               <div className="text-[11px] text-[#98A4BA] sm:text-xs">XP</div>
             </div>
@@ -560,16 +567,17 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
               <div className="font-mono text-base font-bold tabular-nums text-[#35C98A] sm:text-lg">
                 {accuracyDisplay}%
               </div>
-              <div className="text-[11px] text-[#98A4BA] sm:text-xs">Aciertos</div>
+              <div className="text-[11px] text-[#98A4BA] sm:text-xs">Sin ayuda</div>
             </div>
             <div className="min-w-0 overflow-hidden rounded-xl bg-[#151B27] p-2.5 sm:p-3">
               <div className="font-mono text-base font-bold tabular-nums text-[#B497EE] sm:text-lg">
-                +{lesson.crystalReward}
+                +{passed&&!previouslyCompleted?lesson.crystalReward:0}
               </div>
               <div className="text-[11px] text-[#98A4BA] sm:text-xs">Cristales</div>
             </div>
           </div>
 
+          <p className="mt-4 text-sm text-[#98A4BA]">{correctCount}/{lesson.exercises.length} resueltos · {independentCount} sin ayuda. Los errores y aciertos con pistas quedan en Repasos.</p>
           <div className="mt-5">
             <h3 className="text-xs font-semibold text-[#D4AF37]">Lo que debes recordar</h3>
             <ul className="mt-2 space-y-1.5 text-sm text-[#E6EBF5]/90">

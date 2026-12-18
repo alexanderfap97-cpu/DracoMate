@@ -60,7 +60,8 @@ describe('Integridad del currículo y servicios pedagógicos', () => {
       intervals.push(item.intervalDays);
     }
     expect(intervals).toEqual([1, 3, 7, 14, 30]);
-    expect(scheduleNextReview(item, false).intervalDays).toBe(1);
+    expect(scheduleNextReview(item, false).intervalDays).toBe(0);
+    expect(scheduleNextReview(item, false,false,1000).dueAt).toBe(601000);
   });
 
   it('clasifica movimientos por pérdida de centipeones y calcula rangos de dragón', () => {

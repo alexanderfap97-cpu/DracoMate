@@ -452,7 +452,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                 ? moveFx.capturedGhost.piece
                 : null;
             const pieceLabel = piece
-              ? `${piece.color === 'w' ? 'Blanco' : 'Negro'} ${piece.type.toUpperCase()}`
+              ? `${({ p: 'Peón', n: 'Caballo', b: 'Alfil', r: 'Torre', q: 'Dama', k: 'Rey' })[piece.type]} ${piece.color === 'w' ? 'blanco' : 'negro'}`
               : 'Vacía';
 
             return (

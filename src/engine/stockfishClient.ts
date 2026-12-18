@@ -6,6 +6,7 @@ interface SearchOptions {
   movetimeMs?: number;
   multiPv?: number;
   signal?: AbortSignal;
+  cache?:boolean;
   onInfo?: (ev: EngineEvaluation) => void;
 }
 
@@ -30,6 +31,7 @@ export class StockfishClient {
     onInfo?: (ev: EngineEvaluation) => void;
     timer: ReturnType<typeof setTimeout>;
   } | null = null;
+  private cache=new Map<string,EngineEvaluation[]>();
   private searchChain: Promise<unknown> = Promise.resolve();
 
   subscribe(listener: (status: EngineStatus) => void): () => void {
@@ -207,10 +209,12 @@ export class StockfishClient {
   }
 
   async analyze(options: SearchOptions): Promise<EngineEvaluation[]> {
+    const key=`${options.fen}|${options.depth??10}|${options.movetimeMs??1500}|${options.multiPv??1}`;
     const task = async () => {
       if (options.signal?.aborted) {
         throw new Error('Análisis cancelado');
       }
+      if(options.cache&&this.cache.has(key)){const cached=this.cache.get(key)!;this.cache.delete(key);this.cache.set(key,cached);return cached.map(r=>({...r,pv:[...r.pv]}));}
       await this.init();
       if(options.signal?.aborted)throw new Error('Análisis cancelado');
       if (!this.worker) throw new Error('Stockfish 19 no está disponible.');
@@ -239,7 +243,11 @@ export class StockfishClient {
         this.pendingSearch = {
           resolve: (res) => {
             options.signal?.removeEventListener('abort', onAbort);
-            if(options.signal?.aborted)reject(new Error('Análisis cancelado'));else resolve(res);
+            if(options.signal?.aborted)reject(new Error('Análisis cancelado'));else {
+              if(options.cache&&res.length&&res[0].depth>0&&(res[0].scoreCp!==null||res[0].mateIn!==null)){
+                this.cache.set(key,res.map(r=>({...r,pv:[...r.pv]})));if(this.cache.size>180)this.cache.delete(this.cache.keys().next().value!);
+              }resolve(res);
+            }
           },
           reject: (err) => {
             options.signal?.removeEventListener('abort', onAbort);

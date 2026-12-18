@@ -11,6 +11,8 @@ import {
   RotateCw,
   Swords,
 } from 'lucide-react';
+import {Chess} from 'chess.js';
+import {explainReply,SKILL_PROMPTS} from '../../services/learning.ts';
 import {BotAvatar} from '../../components/chess/BotAvatar.tsx';
 import {ChessBoard} from '../../components/chess/ChessBoard.tsx';
 import {MentorCard} from '../../components/mentors/MentorCard.tsx';
@@ -35,6 +37,7 @@ import type {
   EngineStatus,
   GameMachineState,
   GuidedGame,
+  LessonExercise,SkillKey,
   PieceColor,
   SavedGameRecord,
 } from '../../types/index.ts';
@@ -49,6 +52,10 @@ interface PlayViewProps {
   soundEnabled: boolean;
   hapticsEnabled: boolean;
   activeGame: ActiveGameRecord | null;
+  games:SavedGameRecord[];
+  guidedCompletedIds:string[];
+  onGuidedComplete:(id:string)=>void;
+  onGuidedAttempt:(payload:{skill:SkillKey;wasCorrect:boolean;exercise:LessonExercise;quality:0|0.5|1})=>void;
   onSaveActiveGame: (game: ActiveGameRecord | null) => void;
   onFinishGame: (record: SavedGameRecord, playerWon: boolean) => void;
   onOpenAnalyze: (gameId: string) => void;
@@ -73,6 +80,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
   soundEnabled,
   hapticsEnabled,
   activeGame,
+  games,guidedCompletedIds,onGuidedComplete,onGuidedAttempt,
   onSaveActiveGame,
   onFinishGame,
   onOpenAnalyze,
@@ -90,6 +98,18 @@ export const PlayView: React.FC<PlayViewProps> = ({
   const [opponentName, setOpponentName] = useState('');
   const [opponentRating, setOpponentRating] = useState(400);
   const [dialogue, setDialogue] = useState('');
+  const [coach,setCoach]=useState(true);
+  const [coachFeedback,setCoachFeedback]=useState('');
+  const suggestedBot=useMemo(()=>{
+    const recent=games.filter(g=>g.opponentType==='bot'&&g.result!=='*');
+    if(!recent.length)return ACADEMY_BOTS[0];
+    const last=recent[0],index=ACADEMY_BOTS.findIndex(b=>b.id===last.opponentId);
+    if(index<0)return ACADEMY_BOTS[0];
+    const same=recent.filter(g=>g.opponentId===last.opponentId).slice(0,3);
+    const wins=same.filter(g=>g.result===(g.playerColor==='w'?'1-0':'0-1')).length;
+    const losses=same.filter(g=>g.result===(g.playerColor==='w'?'0-1':'1-0')).length;
+    return ACADEMY_BOTS[Math.max(0,Math.min(ACADEMY_BOTS.length-1,index+(wins>=2?1:losses>=2?-1:0)))];
+  },[games]);
   const [resultText, setResultText] = useState('');
   const [lastSavedGameId, setLastSavedGameId] = useState<string | null>(null);
   const [engineStatus, setEngineStatus] = useState<EngineStatus>(stockfishClient.getStatus());
@@ -103,6 +123,9 @@ export const PlayView: React.FC<PlayViewProps> = ({
   const [guidedLastMove, setGuidedLastMove] = useState<{from: string; to: string} | null>(null);
   const [assistanceLevel, setAssistanceLevel] = useState<1 | 2 | 3 | 4>(1);
   const [showHintManual, setShowHintManual] = useState(false);
+  const [guidedAlternative,setGuidedAlternative]=useState<{fen:string;move:{from:string;to:string};explanation:string}|null>(null);
+  const [guidedHadError,setGuidedHadError]=useState(false);
+  const [guidedIndependent,setGuidedIndependent]=useState(0);
 
   const thinkingRef = useRef(false);
   const turnAbort=useRef<AbortController|null>(null);
@@ -266,7 +289,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
   const startNewGame = (type: 'bot' | 'stockfish', bot?: BotProfile) => {
     cancelTurn();
     stockfishClient.newGame();
-    botBadEvalStreakRef.current = 0;
+    botBadEvalStreakRef.current = 0;setCoachFeedback('');
     const chosenBot = bot ?? selectedBot;
     const ctx:GameContext={opponentType:type,opponentId:type==='bot'?chosenBot.id:'stockfish-19',opponentName:type==='bot'?chosenBot.name:`Stockfish 19 · Profundidad ${freeDepth}`,opponentRating:type==='bot'?chosenBot.estimatedRating:0,playerColor,depth:freeDepth};
     setSelectedBot(chosenBot);
@@ -327,6 +350,10 @@ export const PlayView: React.FC<PlayViewProps> = ({
     const played = tryPlayMove(fen, move);
     if (!played) return;
     const nextMoves = [...movesSan, played.move.san];
+    const c=new Chess(played.nextFen);
+    const legal=c.moves({verbose:true});
+    const threat=legal.find(m=>m.san.endsWith('#'))??legal.find(m=>m.to===played.move.to&&m.captured&&m.captured!=='p');
+    setCoachFeedback(threat?(explainReply(played.nextFen,[threat.from+threat.to+(threat.promotion??'')])??'').replace('La respuesta del motor es','Una respuesta legal es').replace('La respuesta principal del motor es','Una respuesta legal es'):'');
     setFen(played.nextFen);
     setMovesSan(nextMoves);
     setLastMove({from: move.from, to: move.to});
@@ -373,6 +400,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
   // Guided game handlers
   const openGuidedGame = (g: GuidedGame) => {
     setActiveGuided(g);
+    setGuidedAlternative(null);setGuidedHadError(false);setGuidedIndependent(0);
     setGuidedPly(0);
     setGuidedFen(START_FEN);
     setGuidedFeedback(null);
@@ -394,36 +422,36 @@ export const PlayView: React.FC<PlayViewProps> = ({
     setGuidedLastMove({from: played.move.from, to: played.move.to});
     setGuidedPly((p) => p + 1);
     setGuidedFeedback(null);
-    setShowHintManual(false);
+    setShowHintManual(false);setGuidedHadError(false);
     playSound('move', soundEnabled);
   };
 
-  const handleGuidedMove = (move: {from: string; to: string; promotion?: string}) => {
-    if (!activeGuided || !currentCheckpoint) return;
-    const played = tryPlayMove(guidedFen, move);
-    if (!played) return;
-    const accepted = new Set(
-      [currentCheckpoint.expectedMoveSan, ...(currentCheckpoint.acceptedMovesSan ?? [])]
-        .map((m) => normalizeMoveToUci(guidedFen, m))
-        .filter((x): x is string => Boolean(x)),
-    );
-    if (accepted.has(played.uci)) {
-      const next = tryPlayMove(guidedFen, currentCheckpoint.expectedMoveSan) ?? played;
-      setGuidedFen(next.nextFen);
-      setGuidedLastMove({from: next.move.from, to: next.move.to});
-      setGuidedPly((p) => p + 1);
-      setGuidedFeedback({
-        ok: true,
-        text: currentCheckpoint.explanation,
-        principle: currentCheckpoint.principle,
-      });
-      playSound('success', soundEnabled);
-    } else {
-      setGuidedFeedback({
-        ok: false,
-        text: `Buen intento, pero en esta lección buscamos otra idea. Pista: ${currentCheckpoint.hint}`,
-      });
-      playSound('error', soundEnabled);
+  const handleGuidedMove=(input:{from:string;to:string;promotion?:string})=>{
+    if(!activeGuided||!currentCheckpoint||guidedAlternative)return;
+    const played=tryPlayMove(guidedFen,input);if(!played)return;
+    const cp=currentCheckpoint;
+    const original=tryPlayMove(guidedFen,cp.expectedMoveSan);
+    if(!original)return;
+    const accepted=[cp.expectedMoveSan,...cp.acceptedMovesSan??[]].map(m=>normalizeMoveToUci(guidedFen,m)).filter((m):m is string=>!!m);
+    const ok=accepted.includes(played.uci);
+    const assisted=guidedHadError||showHintManual||(assistanceLevel===1&&Boolean(cp.arrows?.length));
+    const skill=cp.skill??(guidedPly<14?'development':played.move.san.endsWith('#')?'checkmate':'tactics');
+    const exercise:LessonExercise={id:`${activeGuided.id}-${cp.ply}`,type:'move',stageLabel:'Partida guiada',title:activeGuided.title,prompt:cp.prompt,fen:guidedFen,orientation:activeGuided.playerColor,solutions:[original.uci],acceptableAlternatives:accepted,hints:[cp.hint,cp.hint,cp.hint,cp.hint,cp.hint],successExplanation:cp.explanation,errorExplanation:cp.hint,principle:cp.principle};
+    onGuidedAttempt({skill,wasCorrect:ok,exercise,quality:ok?(assisted?.5:1):0});
+    if(ok){
+      if(!assisted)setGuidedIndependent(n=>n+1);
+      setGuidedFen(played.nextFen);setGuidedLastMove({from:played.move.from,to:played.move.to});
+      if(played.uci!==original.uci){
+        setGuidedAlternative({fen:original.nextFen,move:{from:original.move.from,to:original.move.to},explanation:cp.explanation});
+        setGuidedFeedback({ok:true,text:`Tu jugada ${formatSanEs(played.move.san)} también es válida para esta lección. La partida estudiada continuó con ${formatSanEs(original.move.san)}. Observa tu posición y vuelve a la línea cuando quieras.`,principle:cp.principle});
+      }else{
+        setGuidedPly(p=>p+1);setGuidedHadError(false);setShowHintManual(false);setGuidedFeedback({ok:true,text:cp.explanation,principle:cp.principle});
+      }
+      playSound('success',soundEnabled);
+    }else{
+      setGuidedHadError(true);
+      setGuidedFeedback({ok:false,text:assistanceLevel<=2?`Buen intento. ${cp.hint}`:'No es la jugada de esta línea de estudio. Calcula otra opción o solicita una pista en el nivel 3.'});
+      playSound('error',soundEnabled);
     }
   };
 
@@ -588,6 +616,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
               </div>
             )}
 
+            {gameState!=='GAME_OVER'&&<div className="rounded-xl border border-[#7853BA]/35 bg-[#1B2332] p-3"><div className="flex items-center justify-between gap-2"><span className="text-sm font-semibold text-[#D6CDF5]">Varkhan · guía de pensamiento</span><button role="switch" aria-checked={coach} onClick={()=>setCoach(v=>!v)} className="min-h-[44px] rounded-lg border border-white/15 px-3 text-xs">{coach?'Activado':'Desactivado'}</button></div>{coach&&<p aria-live="polite" className="text-sm text-[#E6EBF5]/90">{coachFeedback||SKILL_PROMPTS[new Chess(fen).isCheck()?'threats':movesSan.length<16?'development':new Chess(fen).board().flat().filter(p=>p&&p.type!=='k'&&p.type!=='p').length<=4?'endgames':'strategy']}</p>}</div>}
             {/* Mobile 1-line horizontal move tape */}
             <div className="no-scrollbar flex items-center gap-2 overflow-x-auto rounded-xl border border-white/8 bg-[#151B27] px-3 py-2 font-mono text-xs tabular-nums md:hidden">
               {movesSan.length === 0 ? (
@@ -678,10 +707,10 @@ export const PlayView: React.FC<PlayViewProps> = ({
               fen={guidedFen}
               orientation={activeGuided.playerColor}
               allowedColor={activeGuided.playerColor}
-              interactive={Boolean(currentCheckpoint) && !done}
+              interactive={Boolean(currentCheckpoint) && !done&&!guidedAlternative}
               onMove={handleGuidedMove}
               lastMove={guidedLastMove}
-              arrows={currentCheckpoint?.arrows}
+              arrows={assistanceLevel===1||showHintManual?currentCheckpoint?.arrows:undefined}
               theme={boardTheme}
               showCoordinates={showCoordinates}
               showLegalMoves={showLegalMoves}
@@ -767,6 +796,8 @@ export const PlayView: React.FC<PlayViewProps> = ({
               </div>
             )}
 
+            {!done&&currentCheckpoint&&!guidedAlternative&&assistanceLevel<4&&!showHintManual&&<button onClick={()=>{setShowHintManual(true);setGuidedFeedback(null);}} className="min-h-[44px] rounded-xl border border-[#7853BA]/45 bg-[#7853BA]/12 text-sm text-[#D6CDF5]">Pedir pista</button>}
+            {guidedAlternative&&<button onClick={()=>{setGuidedFen(guidedAlternative.fen);setGuidedLastMove(guidedAlternative.move);setGuidedPly(p=>p+1);setGuidedFeedback({ok:true,text:guidedAlternative.explanation});setGuidedAlternative(null);setGuidedHadError(false);setShowHintManual(false);}} className="min-h-[44px] w-full rounded-xl bg-[#D4AF37] px-4 font-semibold text-[#10141D]">Volver a la línea estudiada</button>}
             {!done && !currentCheckpoint && (
               <button
                 type="button"
@@ -778,10 +809,11 @@ export const PlayView: React.FC<PlayViewProps> = ({
               </button>
             )}
 
+            {done&&<p className="text-sm text-[#98A4BA]">{guidedIndependent}/{activeGuided.checkpoints.length} decisiones sin ayuda · {activeGuided.result==='*'?'Fin del fragmento de estudio':'Partida completa'}.{guidedCompletedIds.includes(activeGuided.id)?' Ya completada anteriormente.':' Completa el estudio para ganar 35 XP.'}</p>}
             {done && (
               <button
                 type="button"
-                onClick={() => setActiveGuided(null)}
+                onClick={() => {onGuidedComplete(activeGuided.id);setActiveGuided(null);}}
                 className="min-h-[46px] w-full rounded-xl bg-[#35C98A] px-4 text-sm font-semibold text-[#10141D]"
               >
                 Finalizar partida guiada
@@ -880,7 +912,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
         </div>
       )}
 
-      {mode === 'bots' && <p className="text-xs text-[#98A4BA]">Fuerza objetivo orientativa; no equivale a Elo oficial de Chess.com. Los rivales tienen distinta búsqueda, tolerancia de errores y personalidad.</p>}
+      {mode === 'bots' && <p className="text-xs text-[#98A4BA]">Fuerza objetivo orientativa; no equivale a Elo oficial de Chess.com. Los rivales tienen distinta búsqueda, tolerancia de errores y personalidad. Recomendación: <strong className="text-[#D4AF37]">{suggestedBot.name}</strong> según tu historial de partidas.</p>}
       {mode === 'bots' && (
         <div className="grid min-w-0 grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
           {ACADEMY_BOTS.map((bot) => (
@@ -900,7 +932,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
                 <div className="min-w-0 flex-1 sm:mt-3">
                   <div className="flex items-baseline justify-between gap-2 sm:block">
                     <h3 className="truncate text-sm font-semibold text-[#E6EBF5] sm:text-base">
-                      {bot.name}
+                      {bot.name}{bot.id===suggestedBot.id&&<span className="ml-2 text-[10px] text-[#D4AF37]">Sugerido</span>}
                     </h3>
                     <span className="shrink-0 font-mono text-xs tabular-nums text-[#D4AF37] sm:hidden">
                       ≈{bot.estimatedRating}
@@ -978,7 +1010,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs text-[#98A4BA]">
                   <span className="min-w-0 truncate">{g.theme}</span>
                   <span className="shrink-0 font-mono text-[#D4AF37] tabular-nums">
-                    {g.playerColor === 'w' ? 'Blancas' : 'Negras'} · {g.result}
+                    {g.playerColor === 'w' ? 'Blancas' : 'Negras'} · {g.result==='*'?'Fragmento':g.result}
                   </span>
                 </div>
                 <h3 className="mt-1.5 break-words text-base font-semibold leading-snug text-[#E6EBF5]">
@@ -987,7 +1019,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
                 <p className="mt-1 text-xs leading-relaxed text-[#98A4BA]">{g.subtitle}</p>
               </div>
               <div className="mt-3 text-xs font-semibold text-[#35C98A]">
-                {g.checkpoints.length} paradas interactivas · Abrir
+                {g.checkpoints.length} paradas interactivas · {guidedCompletedIds.includes(g.id)?'Completada':'Abrir'}
               </div>
             </button>
           ))}
