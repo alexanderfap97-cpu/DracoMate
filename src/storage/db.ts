@@ -130,6 +130,18 @@ export async function updateSkillStat(
   });
 }
 
+export async function getSeenPositions():Promise<string[]>{
+  const row=await db.meta.get('seenPositions');
+  if(!row)return [];
+  try{const entries=JSON.parse(row.value);return Array.isArray(entries)?entries.filter(x=>typeof x==='string'):[];}catch{return [];}
+}
+export async function rememberPosition(key:string){
+  return db.transaction('rw',db.meta,async()=>{
+    const current=await getSeenPositions();
+    await db.meta.put({key:'seenPositions',value:JSON.stringify([...current.filter(x=>x!==key),key])});
+  });
+}
+
 export async function getSolvedPuzzleIds(): Promise<string[]> {
   const row = await db.meta.get('solvedPuzzleIds');
   if (!row) return [];
@@ -162,6 +174,7 @@ export async function exportBackupPayload(): Promise<BackupPayload> {
   ]);
   return {
     schemaVersion: BACKUP_SCHEMA_VERSION,
+    seenPositions:await getSeenPositions(),
     app: 'dracomate',
     exportedAt: new Date().toISOString(),
     profile,
@@ -192,6 +205,7 @@ export async function importBackupPayload(rawJson: string): Promise<{ok: boolean
     };
   }
 
+  if(data.seenPositions!==undefined&&(!Array.isArray(data.seenPositions)||data.seenPositions.some(x=>typeof x!=='string'||x.length>128)))return {ok:false,message:'El historial de posiciones está dañado.'};
   const arrays: [unknown,string][]=[[data.lessonProgress,'lessonId'],[data.skillStats,'skill'],[data.games,'id'],[data.reviewQueue,'id']];
   if(arrays.some(([rows,key])=>!Array.isArray(rows)||rows.some(row=>!row||typeof row!=='object'||typeof row[key]!=='string'))||!Array.isArray(data.solvedPuzzleIds)||data.solvedPuzzleIds.some(x=>typeof x!=='string')||!Array.isArray(data.profile.unlockedAchievements)||!Array.isArray(data.profile.settings.unlockedThemeIds)||data.activeGame&&data.activeGame.id!=='current'||data.activeLesson&&data.activeLesson.id!=='current')return {ok:false,message:'Copia incompleta o dañada. No se ha modificado tu progreso.'};
   const {validAssessmentData}=await import('../services/progressAssessment.ts');
@@ -221,6 +235,7 @@ export async function importBackupPayload(rawJson: string): Promise<{ok: boolean
         await db.reviewQueue.bulkPut(data.reviewQueue);
       }
       if (Array.isArray(data.solvedPuzzleIds)) {
+        await db.meta.put({key:'seenPositions',value:JSON.stringify(data.seenPositions??[])});
         await db.meta.put({key:'customPuzzles',value:JSON.stringify(validatePuzzlePack(data.customPuzzles??[]))});
         await db.meta.put({
           key: 'solvedPuzzleIds',

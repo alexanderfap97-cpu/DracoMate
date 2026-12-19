@@ -482,6 +482,7 @@ export interface BackupPayload {
   reviewQueue: ReviewItemRecord[];
   solvedPuzzleIds: string[];
   customPuzzles?:AcademyPuzzle[];
+  seenPositions?:string[];
   activeGame?: ActiveGameRecord;
   activeLesson?: ActiveLessonRecord;
 }

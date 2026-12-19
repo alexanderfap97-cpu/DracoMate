@@ -37,7 +37,7 @@ test.describe('DracoMate — interfaz y tablero adaptable', () => {
     await board.locator('[data-square="d8"]').click();
     await expect(page.getByRole('status').filter({hasText:/Jaque mate/})).toBeVisible();
     await expect(board.locator('[data-square="g8"]')).toHaveClass(/square-in-check/);
-    await expect(page.getByRole('button',{name:/Problemas \(1\/1020\)/})).toBeVisible();
+    await expect(page.getByRole('button',{name:/Problemas \(1\/1037\)/})).toBeVisible();
     const after=await board.boundingBox();
     const afterTop=await board.evaluate(el=>el.getBoundingClientRect().top-document.querySelector('main')!.getBoundingClientRect().top);
     expect(Math.abs(afterTop-beforeTop)).toBeLessThan(2);
@@ -77,15 +77,15 @@ test.describe('DracoMate — interfaz y tablero adaptable', () => {
     for(const button of buttons){if(await button.isEnabled()){await button.click();break;}}
     await expect(page.getByRole('grid',{name:'Tablero de ajedrez'})).toBeVisible();
   });
-  test('puede volver a abrirse offline y conservar los 1020 problemas',async({page,context})=>{
+  test('puede volver a abrirse offline y conservar los 1037 problemas',async({page,context})=>{
     await page.getByRole('button',{name:'Entrenar',exact:true}).filter({visible:true}).click();
-    await expect(page.getByRole('button',{name:/Problemas \(0\/1020\)/})).toBeVisible({timeout:20000});
+    await expect(page.getByRole('button',{name:/Problemas \(0\/1037\)/})).toBeVisible({timeout:20000});
     await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
     await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker.controller),{timeout:15000}).toBe(true);
     await context.setOffline(true);
     await page.reload();
     await page.getByRole('button',{name:'Entrenar',exact:true}).filter({visible:true}).click();
-    await expect(page.getByRole('button',{name:/Problemas \(0\/1020\)/})).toBeVisible({timeout:15000});
+    await expect(page.getByRole('button',{name:/Problemas \(0\/1037\)/})).toBeVisible({timeout:15000});
     await context.setOffline(false);
   });
 });

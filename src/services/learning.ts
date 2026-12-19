@@ -54,7 +54,7 @@ export function choosePracticePuzzles(puzzles:AcademyPuzzle[],skill:SkillKey,sta
   const rating=target&&target.attempts>=4?Math.round(550+Math.max(0,target.masteryScore)*9):550;
   const seen=new Set(solved);
   const normalized=(p:AcademyPuzzle)=>Math.abs(p.rating-rating)+(p.skill===skill?0:500)+(seen.has(p.id)?1600:0);
-  return [...puzzles].sort((a,b)=>normalized(a)-normalized(b)||a.id.localeCompare(b.id)).slice(0,limit);
+  return [...puzzles].sort((a,b)=>Math.floor(normalized(a)/100)-Math.floor(normalized(b)/100)).slice(0,limit);
 }
 export function criticalSkill(move: Pick<AnalyzedMove,'fenBefore'|'fenAfter'|'uci'|'bestMoveUci'|'replyLine'|'mateAfter'|'mateBefore'|'color'>):SkillKey {
   if(move.mateAfter!==null&&move.mateAfter!==0&&Math.sign(move.mateAfter)!==(move.color==='w'?1:-1))return 'checkmate';
