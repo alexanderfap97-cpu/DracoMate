@@ -103,6 +103,7 @@ export default function App() {
     resumeIndex: number;
   } | null>(null);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [autoReviewId,setAutoReviewId]=useState<string|null>(null);
   const [selectedAnalyzeGameId, setSelectedAnalyzeGameId] = useState<string | null>(null);
   const [trainingFocus,setTrainingFocus]=useState<'default'|'adaptive'|'reviews'>('default');
   const [bundledPuzzles,setBundledPuzzles]=useState<AcademyPuzzle[]>([]);
@@ -757,7 +758,7 @@ export default function App() {
                   onSaveActiveGame={handleSaveActiveGame}
                   onFinishGame={handleFinishGame}
                   onOpenAnalyze={(gameId) => {
-                    setSelectedAnalyzeGameId(gameId);
+                    setAutoReviewId(gameId);setSelectedAnalyzeGameId(gameId);
                     setActiveTab('analizar');
                   }}
                 />
@@ -790,6 +791,11 @@ export default function App() {
                   games={games}
                   onBusyChange={setAnalysisBusy}
                   selectedGameId={selectedAnalyzeGameId}
+                  autoReviewId={autoReviewId} onAutoReviewStarted={()=>setAutoReviewId(null)}
+                  onLesson={id=>{
+                    const lesson=PUBLISHED_LESSONS.find(l=>l.id===id);
+                    if(lesson){setActiveTab('aprender');setCurrentLesson({lesson,resumeIndex:activeLessonRecord?.lessonId===id?activeLessonRecord.exerciseIndex:0});}
+                  }}
                   onSelectGame={setSelectedAnalyzeGameId}
                   onSaveAnalysis={handleSaveAnalysis}
                   onImportGame={handleImportGame}
