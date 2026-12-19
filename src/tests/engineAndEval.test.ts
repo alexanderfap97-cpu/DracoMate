@@ -68,7 +68,7 @@ describe('Selector de bots y decisiones de rendición/tablas', () => {
       makeEval('e2e4', 35),
       makeEval('d2d4', 25),
       makeEval('g1f3', 20),
-    ]);
+    ],()=>.99);
     expect(picked).not.toBeNull();
     expect(['e2e4', 'd2d4', 'g1f3']).toContain(picked?.uci);
   });

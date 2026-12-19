@@ -1,3 +1,4 @@
+import {strategicFacts} from './strategy.ts';
 import type {MoveClassification, PieceColor} from '../types/index.ts';
 import {
   PIECE_NAMES_ES,
@@ -56,11 +57,11 @@ export function explainPlayedMoveContext(
     const bestPlayed = tryPlayMove(fenBefore, bestMoveUci);
     if (bestPlayed?.move.captured) {
       const capName = PIECE_NAMES_ES[bestPlayed.move.captured];
-      return `Había una opción más fuerte: capturar el ${capName} con ${formatSanEs(bestPlayed.move.san)} ganaba ventaja directa.`;
+      return `Había una opción más fuerte: capturar el ${capName} con ${formatSanEs(bestPlayed.move.san)} era la alternativa preferida por el motor; comprueba las recapturas.`;
     }
     const hangingOppBefore = findHangingPieces(fenBefore, opp);
     if (hangingOppBefore.length > 0 && bestPlayed) {
-      return `Con ${formatSanEs(bestPlayed.move.san)} aprovechabas mejor la debilidad en la posición rival.`;
+      return `Con ${formatSanEs(bestPlayed.move.san)} el motor encontró una mejor continuación. Comprueba si puedes aprovechar la pieza indefensa.`;
     }
     if (bestPlayed) {
       return `El motor prefiere ${formatSanEs(bestPlayed.move.san)} en esta posición; puedes revisar la variante en el tablero.`;
@@ -73,14 +74,14 @@ export function explainPlayedMoveContext(
       return `Excelente enroque: pones al rey a salvo y activas la torre hacia el centro.`;
     }
     if (move.captured) {
-      return `Captura precisa que mantiene o amplía tu ventaja material.`;
+      return `El motor aprueba esta captura. Comprueba qué ocurre si el adversario recaptura.`;
     }
     if ((move.piece === 'n' || move.piece === 'b') && ['c3', 'd3', 'e3', 'f3', 'c4', 'd4', 'e4', 'f4', 'c5', 'd5', 'e5', 'f5', 'c6', 'd6', 'e6', 'f6'].includes(move.to)) {
       return `Buen desarrollo activo: la pieza gana control sobre el centro del tablero.`;
     }
   }
 
-  return null;
+  return strategicFacts(fenBefore,moveUci)[0]??null;
 }
 
 /**

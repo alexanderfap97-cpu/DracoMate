@@ -77,6 +77,7 @@ export interface LessonExercise {
   sequence?: {
     playerMoves: string[];
     opponentReplies: string[];
+    goal?:'line'|'checkmate';
   };
   /** For 'select_squares' activities (all target squares to mark) */
   targetSquares?: string[];
@@ -380,6 +381,7 @@ export interface ActiveGameRecord {
   opponentName: string;
   opponentRating: number;
   stockfishDepth: number;
+  practiceToMate?:boolean;
   playerColor: PieceColor;
   fen: string;
   pgn: string;
@@ -446,6 +448,8 @@ export interface UserProfileRecord {
   lastStudyDate: string | null; // YYYY-MM-DD
   unlockedAchievements: string[];
   guidedCompletedIds?:string[];
+  progressAssessments?:import('../services/progressAssessment.ts').ProgressAssessmentRecord[];
+  progressAssessmentDraft?:import('../services/progressAssessment.ts').ProgressAssessmentDraft;
   totalGamesPlayed: number;
   totalGamesWon: number;
   totalPuzzlesSolved: number;

@@ -11,6 +11,7 @@ import {ChessBoard} from '../../components/chess/ChessBoard.tsx';
 import {MentorCard} from '../../components/mentors/MentorCard.tsx';
 import {pickMentorLine} from '../../components/mentors/mentorData.ts';
 import {Chess} from 'chess.js';
+import {strategicFacts} from '../../services/strategy.ts';
 import {legalLine,explainReply, type EvidenceQuality} from '../../services/learning.ts';
 import {playSound, triggerHaptic} from '../../services/audio.ts';
 import {
@@ -83,6 +84,10 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   const [currentHadError,setCurrentHadError]=useState(initialProgress?.currentHadError??false);
   const [independentCount,setIndependentCount]=useState(initialProgress?.independentCount??0);
   const [sequenceIndex,setSequenceIndex]=useState(0);
+  const [sequenceHint,setSequenceHint]=useState(0);
+  const [demoStep,setDemoStep]=useState(0);
+  const [playedContext,setPlayedContext]=useState<{fen:string;uci:string}|null>(null);
+  const [showReason,setShowReason]=useState(false);
   const replyTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
   const [demo,setDemo]=useState(false);
   const firstRender=useRef(true);
@@ -98,13 +103,21 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   const [mentorMood, setMentorMood] = useState<MentorMood>('neutral');
 
   const exercise = lesson.exercises[exerciseIndex];
+  const currentHint=sequenceIndex>0?sequenceHint:hintLevel;
+  const mateGoal=exercise.sequence?.goal==='checkmate';
+  const revealed=Boolean(exercise.arrows?.some(a=>exercise.solutions.some(u=>normalizeMoveToUci(exercise.fen,u)?.startsWith(a.from+a.to)))||exercise.targetSquares?.length&&exercise.targetSquares.every(s=>exercise.highlights?.some(h=>h.square===s)));
+  const demoMoves=exercise.sequence?exercise.sequence.playerMoves.flatMap((move,i)=>[move,...(exercise.sequence!.opponentReplies[i]?[exercise.sequence!.opponentReplies[i]]:[])]):exercise.solutions.slice(0,1);
+  const demoLine=legalLine(exercise.fen,demoMoves,20);
+  const demoPosition=demoStep?demoLine[demoStep-1]:undefined;
+  const facts=playedContext?strategicFacts(playedContext.fen,playedContext.uci):[];
+
 
   useEffect(() => {
     setDisplayFen(exercise.fen);
     setLastMove(null);
     setSelectedSquares([]);
     if(!firstRender.current){setHintLevel(0);setCurrentHadError(false);}
-    firstRender.current=false;setSequenceIndex(0);
+    firstRender.current=false;setSequenceIndex(0);setSequenceHint(0);setDemoStep(0);setPlayedContext(null);setShowReason(false);
     setAnsweredCurrentCorrectly(false);
     setCurrentMessage(exercise.prompt);
     setMentorMood('thinking');
@@ -126,17 +139,22 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     const list: SquareHighlight[] = [...(exercise.highlights ?? [])];
     if (sequenceIndex===0 && hintLevel >= 3 && exercise.hintPieceSquare) {
       list.push({square: exercise.hintPieceSquare, color: 'violet'});
+    }else if(sequenceIndex>0&&sequenceHint>=3&&exercise.sequence){
+      list.push({square:exercise.sequence.playerMoves[sequenceIndex].slice(0,2),color:'violet'});
     }
     return list;
-  }, [exercise, hintLevel,sequenceIndex]);
+  }, [exercise, hintLevel,sequenceIndex,sequenceHint]);
 
   const activeArrows = useMemo<BoardArrow[]>(() => {
     const list: BoardArrow[] = [...(exercise.arrows ?? [])];
     if (sequenceIndex===0 && hintLevel >= 4 && exercise.hintArrow) {
       list.push(exercise.hintArrow);
+    }else if(sequenceIndex>0&&sequenceHint>=4&&exercise.sequence){
+      const uci=exercise.sequence.playerMoves[sequenceIndex];
+      list.push({from:uci.slice(0,2),to:uci.slice(2,4),color:'gold'});
     }
     return list;
-  }, [exercise, hintLevel,sequenceIndex]);
+  }, [exercise, hintLevel,sequenceIndex,sequenceHint]);
 
   const handleSuccess = (customMessage?: string) => {
     setMachineState('FEEDBACK_CORRECT');
@@ -147,12 +165,12 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     );
     if (!answeredCurrentCorrectly) {
       setCorrectCount((c) => c + 1);
-      if(!currentHadError&&hintLevel===0)setIndependentCount(c=>c+1);
+      if(!currentHadError&&hintLevel===0&&!revealed)setIndependentCount(c=>c+1);
       setAnsweredCurrentCorrectly(true);
     }
     playSound('success', soundEnabled);
     triggerHaptic(20, hapticsEnabled);
-    onRecordAttempt({skill:lesson.skill,wasCorrect:true,exercise,quality:currentHadError||hintLevel>0?0.5:1});
+    onRecordAttempt({skill:lesson.skill,wasCorrect:true,exercise,quality:currentHadError||hintLevel>0||revealed?0.5:1});
   };
 
   const handleWrong = (customMessage?: string) => {
@@ -173,18 +191,19 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     if (machineState !== 'AWAITING_INPUT') return;
     const played = tryPlayMove(displayFen, move);
     if (!played) return;
+    setPlayedContext({fen:displayFen,uci:played.uci});setShowReason(false);
 
     if(exercise.sequence){
       const expected=normalizeMoveToUci(displayFen,exercise.sequence.playerMoves[sequenceIndex]??'');
       setDisplayFen(played.nextFen);setLastMove({from:played.move.from,to:played.move.to});
-      if(played.uci!==expected&&!(sequenceIndex===exercise.sequence.playerMoves.length-1&&isMoveMateInOne(displayFen,played.uci))){
-        handleWrong(sequenceIndex>0?'La respuesta del rival ya está en el tablero. Ahora busca el mate. Reinicia y repite la combinación.':undefined);return;
+      if(played.uci!==expected&&!(mateGoal&&sequenceIndex===exercise.sequence.playerMoves.length-1&&isMoveMateInOne(displayFen,played.uci))){
+        handleWrong(sequenceIndex>0?'La respuesta del rival ya está en el tablero. Revisa la continuación de esta variante y vuelve a intentarlo.':undefined);return;
       }
       if(sequenceIndex===exercise.sequence.playerMoves.length-1){handleSuccess();return;}
       const reply=tryPlayMove(played.nextFen,exercise.sequence.opponentReplies[sequenceIndex]);
       if(!reply){handleWrong('No se pudo verificar esta variante.');return;}
-      setMachineState('OPPONENT_REPLY');setCurrentMessage('Observa la defensa forzada del adversario.');
-      replyTimer.current=setTimeout(()=>{replyTimer.current=null;setDisplayFen(reply.nextFen);setLastMove({from:reply.move.from,to:reply.move.to});setSequenceIndex(i=>i+1);setMachineState('AWAITING_INPUT');setCurrentMessage('La defensa es obligatoria. Da mate ahora.');},animationsEnabled?400:100);
+      setMachineState('OPPONENT_REPLY');setCurrentMessage('Observa la respuesta del adversario en esta variante.');
+      replyTimer.current=setTimeout(()=>{replyTimer.current=null;setDisplayFen(reply.nextFen);setLastMove({from:reply.move.from,to:reply.move.to});setSequenceIndex(i=>i+1);setSequenceHint(0);setMachineState('AWAITING_INPUT');setCurrentMessage(mateGoal?'Completa el jaque mate en esta variante.':'El rival ha respondido. Encuentra la siguiente jugada de la variante.');},animationsEnabled?400:100);
       return;
     }
     const acceptedSet = new Set(
@@ -232,6 +251,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     if (picked.moveUci) {
       const played = tryPlayMove(exercise.fen, picked.moveUci);
       if (played) {
+        setPlayedContext({fen:exercise.fen,uci:played.uci});setShowReason(false);
         setDisplayFen(played.nextFen);
         setLastMove({from: played.move.from, to: played.move.to});
       }
@@ -243,19 +263,23 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   const handleRetryPosition = () => {
     setDisplayFen(exercise.fen);
     setLastMove(null);
-    setSelectedSquares([]);setSequenceIndex(0);
+    setSelectedSquares([]);setSequenceIndex(0);setSequenceHint(0);setPlayedContext(null);setShowReason(false);
     setMachineState('AWAITING_INPUT');
     setMentorMood('thinking');
     setCurrentMessage(exercise.prompt);
   };
 
   const handleNextHint = () => {
-    if (hintLevel >= 5) return;
-    const next = hintLevel + 1;
-    setHintLevel(next);
-    setTotalHintsUsed((h) => h + 1);
-    setMentorMood('neutral');
-    setCurrentMessage(sequenceIndex>0?'Busca el jaque mate ahora que el rival se ha defendido.':`Pista ${next}/5: ${exercise.hints[next - 1]}`);
+    if(currentHint>=5)return;
+    const next=currentHint+1;
+    setHintLevel(h=>Math.max(h,next));
+    if(sequenceIndex>0)setSequenceHint(next);
+    setTotalHintsUsed(h=>h+1);setMentorMood('neutral');
+    if(sequenceIndex>0&&exercise.sequence){
+      const expected=exercise.sequence.playerMoves[sequenceIndex],played=tryPlayMove(displayFen,expected);
+      const hints=['Revisa la nueva posición y las amenazas del rival.','Busca cómo continuar el motivo que acabas de iniciar.','La pieza está en '+expected.slice(0,2)+'.','Busca la casilla '+expected.slice(2,4)+'.','Una continuación es '+(played?played.move.san:expected)+'.'];
+      setCurrentMessage('Pista '+next+'/5: '+hints[next-1]);
+    }else setCurrentMessage(`Pista ${next}/5: ${exercise.hints[next-1]}`);
   };
 
   const handleAdvance = () => {
@@ -354,8 +378,8 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             </ul>
           </div>
 
-          <button type="button" onClick={()=>{setDemo(v=>!v);setCurrentHadError(true);}} className="mt-4 min-h-[44px] w-full rounded-xl border border-[#D4AF37]/30 text-sm text-[#D4AF37]">{demo?'Ocultar ejemplo':'Ver un ejemplo resuelto (opcional)'}</button>
-          {demo&&<div className="mt-3 space-y-2"><ChessBoard fen={exercise.fen} orientation={exercise.orientation} allowedColor={exercise.orientation} interactive={false} arrows={exercise.hintArrow?[exercise.hintArrow]:[]} highlights={exercise.targetSquares?.map(square=>({square,color:'emerald' as const}))??(exercise.hintPieceSquare?[{square:exercise.hintPieceSquare,color:'emerald'}]:[])} theme={boardTheme} showCoordinates={showCoordinates} showLegalMoves={false} animationsEnabled={false}/><p className="text-sm text-[#E6EBF5]">{localizeNotationTextEs(exercise.successExplanation)}</p><p className="text-xs text-[#98A4BA]">Este ejemplo guiado no contará como un acierto independiente.</p></div>}
+          <button type="button" onClick={()=>{setDemo(v=>!v);setDemoStep(0);setCurrentHadError(true);}} className="mt-4 min-h-[44px] w-full rounded-xl border border-[#D4AF37]/30 text-sm text-[#D4AF37]">{demo?'Ocultar ejemplo':'Ver un ejemplo resuelto (opcional)'}</button>
+          {demo&&<div className="mt-3 space-y-2"><ChessBoard fen={demoPosition?.fen??exercise.fen} orientation={exercise.orientation} allowedColor={exercise.orientation} interactive={false} lastMove={demoPosition?{from:demoPosition.from,to:demoPosition.to}:null} arrows={!demoStep&&exercise.hintArrow?[exercise.hintArrow]:[]} highlights={!demoStep?exercise.targetSquares?.map(square=>({square,color:'emerald' as const}))??(exercise.hintPieceSquare?[{square:exercise.hintPieceSquare,color:'emerald'}]:[]):[]} theme={boardTheme} showCoordinates={showCoordinates} showLegalMoves={false} animationsEnabled={animationsEnabled}/>{demoLine.length>0&&<div className="flex items-center justify-between gap-2"><button type="button" disabled={demoStep===0} onClick={()=>setDemoStep(i=>i-1)} className="min-h-[44px] rounded-lg border border-white/15 px-3 text-sm disabled:opacity-40">Anterior</button><span className="text-xs text-[#D4AF37]">{demoStep}/{demoLine.length} {demoPosition?.san}</span><button type="button" disabled={demoStep===demoLine.length} onClick={()=>setDemoStep(i=>i+1)} className="min-h-[44px] rounded-lg bg-[#D4AF37] px-3 text-sm text-[#10141D] disabled:opacity-40">Siguiente jugada</button></div>}<p className="text-sm text-[#E6EBF5]">{localizeNotationTextEs(exercise.successExplanation)}</p><p className="text-xs text-[#98A4BA]">Este ejemplo guiado no contará como un acierto independiente.</p></div>}
           <button
             type="button"
             onClick={() => setMachineState('AWAITING_INPUT')}
@@ -417,8 +441,9 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                 </span>
               </div>
 
+              {revealed&&machineState==='AWAITING_INPUT'&&<p className="text-xs text-[#98A4BA]">Ejemplo señalizado: cuenta como práctica asistida.</p>}
               {/* Compact MentorCard on phones, full card on tablet/desktop */}
-              <div className={machineState === 'AWAITING_INPUT' && hintLevel===0 ? 'hidden' : 'md:hidden'}>
+              <div className={machineState === 'AWAITING_INPUT' && hintLevel===0 && sequenceIndex===0 ? 'hidden' : 'md:hidden'}>
                 <MentorCard
                   compact
                   mentorId={lesson.mentorId}
@@ -444,6 +469,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                 />
               </div>
 
+              {(machineState==='FEEDBACK_CORRECT'||machineState==='FEEDBACK_ERROR')&&playedContext&&facts.length>0&&<div className="rounded-xl border border-[#7853BA]/40 bg-[#151B27] p-3"><button type="button" aria-expanded={showReason} onClick={()=>setShowReason(v=>!v)} className="flex min-h-[40px] w-full items-center justify-between gap-2 text-left text-sm font-semibold text-[#D6CDF5]">¿Qué cambió con tu jugada?<span>{showReason?'−':'+'}</span></button>{showReason&&<><ul className="space-y-1.5 text-sm text-[#E6EBF5]/90">{facts.map(f=><li key={f}>{f}</li>)}</ul><p className="mt-2 text-xs text-[#98A4BA]">Estas observaciones son comprobables; la valoración completa también requiere calcular las respuestas.</p></>}</div>}
               {/* Choice buttons */}
               {(exercise.type === 'compare_moves' || exercise.type === 'choose_plan') &&
                 exercise.choices &&
@@ -486,15 +512,15 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                   <button
                     type="button"
                     onClick={handleNextHint}
-                    disabled={hintLevel >= 5}
+                    disabled={currentHint >= 5}
                     className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-[#7853BA]/50 bg-[#7853BA]/15 px-4 text-sm font-medium text-[#E6EBF5] transition hover:bg-[#7853BA]/25 disabled:opacity-40"
                   >
                     <Lightbulb className="h-4 w-4 shrink-0 text-[#D4AF37]" />
                     <span>
-                      {hintLevel === 0
+                      {currentHint === 0
                         ? 'Pedir pista (1/5)'
-                        : hintLevel < 5
-                          ? `Siguiente pista (${hintLevel}/5)`
+                        : currentHint < 5
+                          ? `Siguiente pista (${currentHint}/5)`
                           : 'Solución mostrada'}
                     </span>
                   </button>

@@ -15,6 +15,7 @@ import {
   Sparkles,
   Upload,
 } from 'lucide-react';
+import {strategicComparison} from '../../services/strategy.ts';
 import {GameReviewSummary} from './GameReviewSummary.tsx';
 import {criticalSkill,explainReply,keyMistakes,legalLine,SKILL_PROMPTS} from '../../services/learning.ts';
 import {SKILL_LABELS} from '../../types/index.ts';
@@ -68,6 +69,16 @@ function evalLabel(cp: number | null, mate: number | null): string {
   return cp > 0 ? `+${pawns}` : pawns;
 }
 
+function StrategicReview({move}:{move:AnalyzedMove}){
+  const comparison=useMemo(()=>strategicComparison(move.fenBefore,move.uci,move.bestMoveUci),[move.fenBefore,move.uci,move.bestMoveUci]);
+  if(!comparison.facts.length&&!comparison.alternative?.facts.length)return null;
+  return <details className="mt-3 rounded-xl border border-[#7853BA]/35 bg-[#151B27] p-3"><summary className="cursor-pointer text-sm font-semibold text-[#D6CDF5]">Laboratorio estratégico · compara las jugadas</summary>
+    <div className="mt-3 grid gap-2 sm:grid-cols-2">
+      <div className="rounded-lg bg-[#1B2332] p-2"><h4 className="mb-1 text-xs font-semibold text-[#E6EBF5]">Tu jugada: {formatSanEs(move.san)}</h4><ul className="space-y-1.5 text-xs leading-relaxed text-[#C8D1E0]">{comparison.facts.length?comparison.facts.map(f=><li key={f}>{f}</li>):<li>Sin cambio destacable en los criterios medidos.</li>}</ul></div>
+      {comparison.alternative&&<div className="rounded-lg border border-[#35C98A]/25 bg-[#1B2332] p-2"><h4 className="mb-1 text-xs font-semibold text-[#35C98A]">Alternativa: {comparison.alternative.san}</h4><ul className="space-y-1.5 text-xs leading-relaxed text-[#C8D1E0]">{comparison.alternative.facts.length?comparison.alternative.facts.map(f=><li key={f}>{f}</li>):<li>Sin cambio destacable en los criterios medidos.</li>}</ul></div>}
+    </div><p className="mt-2 text-xs text-[#98A4BA]">Compara centro, actividad, estructura y seguridad. Son hechos del tablero, no una explicación completa del cálculo de Stockfish. Reproduce la variante para comprobar las consecuencias.</p>
+  </details>;
+}
 export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
   boardTheme,
   showCoordinates,
@@ -811,6 +822,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                         {localizeNotationTextEs(currentAnalyzedMove.pedagogicalNote)}
                       </p>
                     )}
+                    <StrategicReview move={currentAnalyzedMove}/>
                     <p className="mt-2 text-xs text-[#B497EE]">Habilidad: {SKILL_LABELS[currentAnalyzedMove.learningSkill??criticalSkill(currentAnalyzedMove)]}</p>
                     {currentAnalyzedMove.replyLine?.length?<p className="mt-2 text-sm text-[#E6EBF5]">{explainReply(currentAnalyzedMove.fenAfter,currentAnalyzedMove.replyLine)}</p>:null}
                     {(['best','reply'] as const).map(kind=>{const line=legalLine(kind==='best'?currentAnalyzedMove.fenBefore:currentAnalyzedMove.fenAfter,kind==='best'?currentAnalyzedMove.bestLine??[]:currentAnalyzedMove.replyLine??[]);return line.length?<div key={kind} className="mt-2"><p className="text-xs text-[#98A4BA]">{kind==='best'?'Mejor variante encontrada':'Respuesta a la jugada real'}</p><div className="mt-1 flex flex-wrap gap-1">{line.map((step,i)=><button key={i} onClick={()=>showLine(currentAnalyzedMove,kind,i)} className="min-h-[40px] rounded-md border border-white/10 bg-[#151B27] px-2 text-xs text-[#D4AF37]">{formatSanEs(step.san)}</button>)}</div></div>:null;})}

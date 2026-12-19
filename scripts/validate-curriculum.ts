@@ -2,6 +2,7 @@ import {Chess} from 'chess.js';
 import {PUBLISHED_LESSONS} from '../src/curriculum/lessons.ts';
 import {CURRICULUM_UNITS} from '../src/curriculum/units.ts';
 import {GUIDED_GAMES} from '../src/data/guidedGames.ts';
+import {ASSESSMENT_FORMS} from '../src/services/progressAssessment.ts';
 import {PLACEMENT_QUESTIONS} from '../src/data/placement.ts';
 import {ACADEMY_PUZZLES} from '../src/data/puzzles.ts';
 import {normalizeMoveToUci, tryPlayMove} from '../src/services/chessRules.ts';
@@ -102,7 +103,7 @@ for (const lesson of PUBLISHED_LESSONS) {
           const reply=tryPlayMove(fen,sequence.opponentReplies[i]);if(!reply){fail(`Defensa ilegal: ${ex.id}`);break;}fen=reply.nextFen;
         }
       }
-      if(lesson.id==='u9-calculation-mate2'&&!new Chess(fen).isCheckmate())fail(`La secuencia no acaba en mate: ${ex.id}`);
+      if(ex.sequence.goal==='checkmate'&&!new Chess(fen).isCheckmate())fail(`La secuencia no acaba en mate: ${ex.id}`);
     }
     if (ex.hints.length !== 5) {
       fail(`Ejercicio ${ex.id} no tiene exactamente 5 niveles de pista (${ex.hints.length})`);
@@ -130,6 +131,17 @@ for (const q of PLACEMENT_QUESTIONS) {
   }
 }
 console.log(`Preguntas de evaluación inicial: ${PLACEMENT_QUESTIONS.length}`);
+const comparisonFens=new Set<string>();
+const taught=new Set(PUBLISHED_LESSONS.flatMap(l=>l.exercises.map(e=>e.fen.split(' ').slice(0,4).join(' '))));
+for(const q of [...ASSESSMENT_FORMS.A,...ASSESSMENT_FORMS.B]){
+ const fen=q.fen.split(' ').slice(0,4).join(' ');
+ if(comparisonFens.has(fen)||taught.has(fen))fail('Evaluación de transferencia reutiliza una posición '+q.id);
+ comparisonFens.add(fen);
+ if(!q.solutions.length||q.solutions.some(m=>!tryPlayMove(q.fen,m)))fail('Respuesta ilegal en evaluación de transferencia '+q.id);
+}
+if(ASSESSMENT_FORMS.A.length!==12||ASSESSMENT_FORMS.B.length!==12||ASSESSMENT_FORMS.A.some((q,i)=>q.skill!==ASSESSMENT_FORMS.B[i].skill))fail('Formas de transferencia no equivalentes');
+console.log('Evaluación de transferencia: 24 posiciones independientes, dos formas de 12.');
+
 
 // 4. Validate academy puzzles
 const puzIds = new Set<string>();

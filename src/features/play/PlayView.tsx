@@ -19,6 +19,7 @@ import {MentorCard} from '../../components/mentors/MentorCard.tsx';
 import {ACADEMY_BOTS} from '../../data/bots.ts';
 import {GUIDED_GAMES} from '../../data/guidedGames.ts';
 import {pickDialogue, selectBotMoveFromCandidates, shouldBotAcceptDraw, shouldBotResign} from '../../engine/botSelector.ts';
+import {STOCKFISH_LEVELS,stockfishMode,stockfishId,stockfishLabel,stockfishPracticeProfile,thinkTimeMs,waitForThinkTime} from '../../engine/opponentDifficulty.ts';
 import {stockfishClient} from '../../engine/stockfishClient.ts';
 import {playSound, triggerHaptic} from '../../services/audio.ts';
 import {
@@ -88,7 +89,9 @@ export const PlayView: React.FC<PlayViewProps> = ({
   const [mode, setMode] = useState<PlayMode>('bots');
   const [gameState, setGameState] = useState<GameMachineState>('SETUP');
   const [selectedBot, setSelectedBot] = useState<BotProfile>(ACADEMY_BOTS[1]);
-  const [freeDepth, setFreeDepth] = useState(8);
+  const [freeDepth, setFreeDepth] = useState(16);
+  const [freeRating,setFreeRating]=useState(400);
+  const [practiceToMate,setPracticeToMate]=useState(true);
   const [playerColor, setPlayerColor] = useState<PieceColor>('w');
   const [orientation, setOrientation] = useState<PieceColor>('w');
   const [fen, setFen] = useState(START_FEN);
@@ -131,9 +134,9 @@ export const PlayView: React.FC<PlayViewProps> = ({
   const turnAbort=useRef<AbortController|null>(null);
   const cancelTurn=()=>{turnAbort.current?.abort();turnAbort.current=null;thinkingRef.current=false;};
   useEffect(()=>()=>{turnAbort.current?.abort();thinkingRef.current=false;},[]);
-  type GameContext={opponentType:'bot'|'stockfish';opponentId:string;opponentName:string;opponentRating:number;playerColor:PieceColor;depth:number};
-  const gameContext:GameContext={opponentType,opponentId:opponentType==='bot'?selectedBot.id:'stockfish-19',opponentName,opponentRating,playerColor,depth:freeDepth};
-  const savePosition=(ctx:GameContext,currentFen:string,currentMoves:string[])=>onSaveActiveGame({id:'current',opponentType:ctx.opponentType,opponentId:ctx.opponentId,opponentName:ctx.opponentName,opponentRating:ctx.opponentRating,stockfishDepth:ctx.depth,playerColor:ctx.playerColor,fen:currentFen,pgn:buildPgnFromMoves(currentMoves),movesSan:currentMoves,startedAt:activeGame?.startedAt??Date.now(),updatedAt:Date.now()});
+  type GameContext={opponentType:'bot'|'stockfish';opponentId:string;opponentName:string;opponentRating:number;playerColor:PieceColor;depth:number;practiceToMate:boolean};
+  const gameContext:GameContext={opponentType,opponentId:opponentType==='bot'?selectedBot.id:stockfishId(opponentRating),opponentName,opponentRating,playerColor,depth:freeDepth,practiceToMate};
+  const savePosition=(ctx:GameContext,currentFen:string,currentMoves:string[])=>onSaveActiveGame({id:'current',opponentType:ctx.opponentType,opponentId:ctx.opponentId,opponentName:ctx.opponentName,opponentRating:ctx.opponentRating,stockfishDepth:ctx.depth,practiceToMate:ctx.practiceToMate,playerColor:ctx.playerColor,fen:currentFen,pgn:buildPgnFromMoves(currentMoves),movesSan:currentMoves,startedAt:activeGame?.startedAt??Date.now(),updatedAt:Date.now()});
   const botBadEvalStreakRef = useRef(0);
 
   useEffect(() => {
@@ -180,7 +183,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
       if (won) playSound('victory', soundEnabled);
       onFinishGame(record, won);
     },
-    [opponentName, opponentRating, opponentType, playerColor, selectedBot.id, freeDepth, onSaveActiveGame, onFinishGame, soundEnabled],
+    [opponentName, opponentRating, opponentType, playerColor, selectedBot.id, freeDepth, practiceToMate, onSaveActiveGame, onFinishGame, soundEnabled],
   );
 
   const runEngineTurn = useCallback(
@@ -199,12 +202,17 @@ export const PlayView: React.FC<PlayViewProps> = ({
       setEngineError(null);
 
       try {
+        const started=Date.now(),target=thinkTimeMs(currentFen,ctx.opponentRating);
+        const practiceBot=activeBot??(ctx.opponentType==='stockfish'&&stockfishMode(ctx.opponentRating)==='practice'?stockfishPracticeProfile(ctx.opponentRating):null);
         const evals = await stockfishClient.analyze({
           fen: currentFen,
-          depth: activeBot ? activeBot.searchDepth : depth,
-          movetimeMs: activeBot ? activeBot.moveTimeMs : 950,
-          multiPv: activeBot ? activeBot.multiPvCount : 1,signal:abort.signal,
+          depth: practiceBot ? practiceBot.searchDepth : depth,
+          movetimeMs: practiceBot ? practiceBot.moveTimeMs : 1600,
+          multiPv: practiceBot ? practiceBot.multiPvCount : 1,
+          eloLimit:!practiceBot&&ctx.opponentType==='stockfish'&&stockfishMode(ctx.opponentRating)==='limited'?ctx.opponentRating:undefined,
+          signal:abort.signal,
         });
+        await waitForThinkTime(started,target,abort.signal);
         if(abort.signal.aborted||turnAbort.current!==abort)return;
 
         let chosenUci: string | null = null;
@@ -218,7 +226,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
               (topEval.mateIn !== null && topEval.mateIn < 0));
           botBadEvalStreakRef.current = isBad ? botBadEvalStreakRef.current + 1 : 0;
 
-          if (shouldBotResign(activeBot, topEval, botBadEvalStreakRef.current)) {
+          if (!ctx.practiceToMate&&shouldBotResign(activeBot, topEval, botBadEvalStreakRef.current)) {
             setDialogue(pickDialogue(activeBot.dialogues.lose));
             persistFinalGame(
               currentFen,
@@ -229,9 +237,11 @@ export const PlayView: React.FC<PlayViewProps> = ({
             return;
           }
 
-          const picked = selectBotMoveFromCandidates(currentFen, activeBot, evals);
-          chosenUci = picked?.uci ?? null;
-          wasMistake = picked?.isIntentionalMistake ?? false;
+        }
+        if(practiceBot){
+          const picked=selectBotMoveFromCandidates(currentFen,practiceBot,evals);
+          chosenUci=picked?.uci??null;
+          wasMistake=picked?.isIntentionalMistake??false;
         } else {
           chosenUci = evals[0]?.bestMoveUci ?? null;
         }
@@ -283,7 +293,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
         if(turnAbort.current===abort){thinkingRef.current=false;turnAbort.current=null;}
       }
     },
-    [onSaveActiveGame, persistFinalGame, playerColor, soundEnabled,opponentType,opponentName,opponentRating,selectedBot.id,freeDepth,activeGame?.startedAt],
+    [onSaveActiveGame, persistFinalGame, playerColor, soundEnabled,opponentType,opponentName,opponentRating,selectedBot.id,freeDepth,practiceToMate,activeGame?.startedAt],
   );
 
   const startNewGame = (type: 'bot' | 'stockfish', bot?: BotProfile) => {
@@ -291,10 +301,12 @@ export const PlayView: React.FC<PlayViewProps> = ({
     stockfishClient.newGame();
     botBadEvalStreakRef.current = 0;setCoachFeedback('');
     const chosenBot = bot ?? selectedBot;
-    const ctx:GameContext={opponentType:type,opponentId:type==='bot'?chosenBot.id:'stockfish-19',opponentName:type==='bot'?chosenBot.name:`Stockfish 19 · Profundidad ${freeDepth}`,opponentRating:type==='bot'?chosenBot.estimatedRating:0,playerColor,depth:freeDepth};
+    const selectedDepth=freeRating===0?20:16;
+    const ctx:GameContext={opponentType:type,opponentId:type==='bot'?chosenBot.id:stockfishId(freeRating),opponentName:type==='bot'?chosenBot.name:stockfishLabel(freeRating),opponentRating:type==='bot'?chosenBot.estimatedRating:freeRating,playerColor,depth:selectedDepth,practiceToMate};
+    setFreeDepth(selectedDepth);
     setSelectedBot(chosenBot);
     setOpponentType(type);
-    setOpponentName(type === 'bot' ? chosenBot.name : `Stockfish 19 · Profundidad ${freeDepth}`);
+    setOpponentName(ctx.opponentName);
     setOpponentRating(ctx.opponentRating);
     setOrientation(playerColor);
     setFen(START_FEN);
@@ -310,7 +322,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
     );
 
     if (playerColor === 'b') {
-      runEngineTurn(START_FEN, [], type === 'bot' ? chosenBot : null, freeDepth,ctx);
+      runEngineTurn(START_FEN, [], type === 'bot' ? chosenBot : null, selectedDepth,ctx);
     } else {
       savePosition(ctx,START_FEN,[]);setGameState('PLAYING');
     }
@@ -319,16 +331,21 @@ export const PlayView: React.FC<PlayViewProps> = ({
   const resumeSavedGame = () => {
     if (!activeGame) return;
     cancelTurn();
-    const ctx:GameContext={opponentType:activeGame.opponentType,opponentId:activeGame.opponentId??'stockfish-19',opponentName:activeGame.opponentName,opponentRating:activeGame.opponentRating,playerColor:activeGame.playerColor,depth:activeGame.stockfishDepth};
+    // Migrate legacy depth-only Stockfish games to a transparent practice level.
+    const legacy=activeGame.opponentType==='stockfish'&&(!activeGame.opponentId||activeGame.opponentId==='stockfish-19');
+    const rating=legacy?STOCKFISH_LEVELS[Math.min(5,Math.max(0,Math.floor((activeGame.stockfishDepth-1)/2)))]:activeGame.opponentRating;
+    const ctx:GameContext={practiceToMate:activeGame.practiceToMate??true,opponentType:activeGame.opponentType,opponentId:activeGame.opponentType==='bot'?(activeGame.opponentId??ACADEMY_BOTS[0].id):stockfishId(rating),opponentName:legacy?stockfishLabel(rating):activeGame.opponentName,opponentRating:rating,playerColor:activeGame.playerColor,depth:activeGame.opponentType==='stockfish'?(rating===0?20:16):activeGame.stockfishDepth};
     const matchedBot =
       activeGame.opponentType === 'bot'
         ? ACADEMY_BOTS.find((b) => b.id === activeGame.opponentId) ?? ACADEMY_BOTS[0]
         : null;
     if (matchedBot) setSelectedBot(matchedBot);
     setOpponentType(activeGame.opponentType);
-    setOpponentName(activeGame.opponentName);
-    setOpponentRating(activeGame.opponentRating);
-    setFreeDepth(activeGame.stockfishDepth);
+    setOpponentName(ctx.opponentName);
+    setOpponentRating(ctx.opponentRating);
+    setPracticeToMate(ctx.practiceToMate);
+    if(ctx.opponentType==='stockfish')setFreeRating(ctx.opponentRating);
+    setFreeDepth(ctx.depth);
     setPlayerColor(activeGame.playerColor);
     setOrientation(activeGame.playerColor);
     setFen(activeGame.fen);
@@ -339,7 +356,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
     setDialogue('Partida reanudada desde tu guardado local.');
     const st = inspectGameStatus(activeGame.fen);
     if (st.turn !== activeGame.playerColor && !st.isGameOver) {
-      runEngineTurn(activeGame.fen, activeGame.movesSan, matchedBot, activeGame.stockfishDepth,ctx);
+      runEngineTurn(activeGame.fen, activeGame.movesSan, matchedBot, ctx.depth,ctx);
     } else {
       setGameState('PLAYING');
     }
@@ -381,7 +398,9 @@ export const PlayView: React.FC<PlayViewProps> = ({
     if(gameState!=='PLAYING'||thinkingRef.current||opponentType!=='bot')return;
     const abort=new AbortController(); turnAbort.current=abort;thinkingRef.current=true;setGameState('ENGINE_THINKING');
     try{
+      const started=Date.now();
       const evals=await stockfishClient.analyze({fen,depth:7,movetimeMs:450,multiPv:1,signal:abort.signal});
+      await waitForThinkTime(started,2300,abort.signal);
       if(abort.signal.aborted||turnAbort.current!==abort)return;
       const ev=evals[0];
       const botEval=ev?{...ev,scoreCp:ev.scoreCp===null?null:-ev.scoreCp,mateIn:ev.mateIn===null?null:-ev.mateIn}:null;
@@ -484,7 +503,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
             <div className="truncate text-xs font-semibold text-[#E6EBF5]">{opponentName}</div>
             <div className="truncate font-mono text-[11px] tabular-nums text-[#98A4BA]">
               {gameState === 'ENGINE_THINKING' ? (
-                <span className="inline-flex items-center gap-1 text-[#D4AF37]">
+                <span role="status" aria-live="polite" className="inline-flex items-center gap-1 text-[#D4AF37]">
                   <Loader2 className="h-3 w-3 animate-spin" /> Pensando…
                 </span>
               ) : (
@@ -507,7 +526,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
           <div className="flex min-w-0 items-center gap-2.5 rounded-xl border border-white/8 bg-[#151B27] px-3 py-1.5 md:hidden">
             {opponentType === 'bot' && <BotAvatar bot={selectedBot} size="sm" />}
             <p className="min-w-0 flex-1 text-[13px] leading-relaxed text-[#E6EBF5]/90">
-              {dialogue ? `“${dialogue}”` : opponentType === 'bot' ? selectedBot.title : `Stockfish · Nivel ${freeDepth}`}
+              {dialogue ? `“${dialogue}”` : opponentType === 'bot' ? selectedBot.title : stockfishLabel(opponentRating)}
             </p>
           </div>
 
@@ -912,7 +931,8 @@ export const PlayView: React.FC<PlayViewProps> = ({
         </div>
       )}
 
-      {mode === 'bots' && <p className="text-xs text-[#98A4BA]">Fuerza objetivo orientativa; no equivale a Elo oficial de Chess.com. Los rivales tienen distinta búsqueda, tolerancia de errores y personalidad. Recomendación: <strong className="text-[#D4AF37]">{suggestedBot.name}</strong> según tu historial de partidas.</p>}
+      {mode === 'bots' && <label className="flex min-h-[44px] items-center gap-3 rounded-xl border border-white/10 bg-[#1B2332] px-3 py-2 text-sm text-[#E6EBF5]"><input type="checkbox" checked={practiceToMate} onChange={e=>setPracticeToMate(e.target.checked)} className="size-5 accent-[#D4AF37]"/><span><strong>Practicar hasta el mate</strong><span className="block text-xs text-[#98A4BA]">Los bots no abandonan por evaluación desfavorable. Desactívalo para permitir sus rendiciones.</span></span></label>}
+      {mode === 'bots' && <p className="text-xs text-[#98A4BA]">Fuerza objetivo orientativa; no equivale a Elo oficial de Chess.com. Los rivales alternan cálculo y atención selectiva, con personalidades y pausas de unos 2–5 segundos. Recomendación: <strong className="text-[#D4AF37]">{suggestedBot.name}</strong> según tu historial de partidas.</p>}
       {mode === 'bots' && (
         <div className="grid min-w-0 grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
           {ACADEMY_BOTS.map((bot) => (
@@ -960,30 +980,18 @@ export const PlayView: React.FC<PlayViewProps> = ({
       {mode === 'stockfish' && (
         <div className="max-w-xl rounded-2xl border border-white/10 bg-[#1B2332] p-5">
           <h2 className="text-lg font-semibold text-[#E6EBF5]">Stockfish 19</h2>
-          <p className="mt-1 text-sm text-[#98A4BA]">
-            Elige la fuerza del motor y juega al instante sin conexión.
-          </p>
-
+          <p className="mt-1 text-sm text-[#98A4BA]">Entrena sin conexión a la dificultad que necesitas. El cálculo ocurre mientras el rival reflexiona.</p>
           <div className="mt-5">
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-[#E6EBF5]">Nivel de fuerza</span>
-              <span className="font-mono font-semibold tabular-nums text-[#D4AF37]">
-                Nivel {freeDepth}
-              </span>
+            <label htmlFor="stockfish-rating" className="text-sm font-semibold text-[#E6EBF5]">Fuerza objetivo</label>
+            <select id="stockfish-rating" value={freeRating} onChange={e=>setFreeRating(Number(e.target.value))} className="mt-2 min-h-[48px] w-full rounded-xl border border-white/15 bg-[#151B27] px-3 text-sm text-[#E6EBF5]">
+              <optgroup label="Entrenamiento principiante (orientativo)">{STOCKFISH_LEVELS.filter(r=>r>0&&r<1320).map(r=><option key={r} value={r}>≈ {r} Elo · práctica</option>)}</optgroup>
+              <optgroup label="Límite nativo Stockfish UCI">{STOCKFISH_LEVELS.filter(r=>r>=1320).map(r=><option key={r} value={r}>{r} Elo UCI</option>)}</optgroup>
+              <optgroup label="Sin límite artificial"><option value={0}>Fuerza máxima</option></optgroup>
+            </select>
+            <div className="mt-3 rounded-xl border border-white/10 bg-[#151B27] p-3 text-sm text-[#E6EBF5]/90">
+              {freeRating===0?'Motor sin límite artificial; la fuerza efectiva depende del dispositivo y del tiempo de búsqueda.':freeRating<1320?'Stockfish evalúa posiciones y el entrenador simula errores humanos para principiantes. El Elo indicado es una referencia, no un rating certificado.':'El motor recibe UCI_LimitStrength y UCI_Elo reales. Su escala interna no equivale directamente al Elo de Chess.com o Lichess.'}
             </div>
-            <input
-              type="range"
-              min={1}
-              max={14}
-              value={freeDepth}
-              onChange={(e) => setFreeDepth(Number(e.target.value))}
-              className="mt-2 w-full accent-[#D4AF37]"
-            />
-            <div className="mt-1 flex justify-between text-[11px] text-[#98A4BA]">
-              <span>Rápido (1)</span>
-              <span>Intermedio (7)</span>
-              <span>Fuerte (14)</span>
-            </div>
+            <p className="mt-2 text-xs text-[#98A4BA]">Stockfish 19 admite Elo UCI de 1320 a 3190. Por debajo se usa el modo de práctica, no un límite nativo ficticio.</p>
           </div>
 
           <button
