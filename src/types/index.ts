@@ -353,6 +353,8 @@ export interface AnalyzedMove {
   depth?: number;
   bestLine?: string[];
   replyLine?: string[];
+  otherLine?: string[];
+  categoryGap?: number;
   acceptableUcis?: string[];
   learningSkill?: SkillKey;
 }

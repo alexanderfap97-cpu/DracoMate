@@ -218,3 +218,18 @@
   .compact-mobile-filters[data-open="false"] {display:none;}
   .compact-puzzle-prompt {display:none;}
 }
+
+/* Keep replay controls close to the board on short screens. */
+#analysis-board-panel[data-replay="true"] {
+  position:static;
+  max-width:min(100%,clamp(300px,calc(100dvh - 355px),620px));
+}
+@media(max-width:767px) {
+  #analysis-board-panel[data-replay="true"] {max-width:min(100%,clamp(276px,calc(100dvh - 345px),480px));}
+}
+@media (min-width:1024px) {
+  #analysis-board-panel {scroll-margin-top: 6rem;}
+}
+@media (max-width:767px) and (max-height:700px) {
+  #analysis-board-panel {scroll-margin-top: .5rem;}
+}
