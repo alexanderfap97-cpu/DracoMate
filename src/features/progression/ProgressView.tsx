@@ -11,6 +11,8 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import {ProgressAssessment} from './ProgressAssessment.tsx';
+import {LearningMilestones} from './LearningMilestones.tsx';
 import {StudyPlan} from '../academy/StudyPlan.tsx';
 import {PWAInstallButton} from '../../components/ui/PWAInstallButton.tsx';
 import {
@@ -32,6 +34,8 @@ import {
 
 interface ProgressViewProps {
   profile: UserProfileRecord;
+  onStartAssessment:()=>Promise<void>;
+  onAssessmentAnswer:(id:string,uci:string|null)=>Promise<void>;
   skillStats: SkillProgress[];
   reviewQueue:ReviewItemRecord[]; onStartTraining:(mode:'adaptive'|'reviews')=>void;
   completedLessonsCount: number;
@@ -48,7 +52,7 @@ interface ProgressViewProps {
 type ProgressTab = 'resumen' | 'coleccion' | 'ajustes';
 
 export const ProgressView: React.FC<ProgressViewProps> = ({
-  profile,
+  profile,onStartAssessment,onAssessmentAnswer,
   skillStats,
   reviewQueue,onStartTraining,
   completedLessonsCount,
@@ -285,6 +289,8 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
             </div>
           </section>
 
+          <ProgressAssessment profile={profile} onStart={onStartAssessment} onAnswer={onAssessmentAnswer}/>
+          <LearningMilestones skills={skillStats} profile={profile}/>
           <div className="grid gap-4 lg:grid-cols-2 lg:gap-5">
             <section className="rounded-2xl border border-white/10 bg-[#1B2332] p-4 sm:p-5">
               <h3 className="text-base font-semibold text-[#E6EBF5]">Dominio por habilidad</h3>

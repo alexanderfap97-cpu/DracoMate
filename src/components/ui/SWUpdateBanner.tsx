@@ -17,7 +17,7 @@ export const SWUpdateBanner: React.FC<SWUpdateBannerProps> = ({busy = false}) =>
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-[calc(4.6rem+env(safe-area-inset-bottom))] left-3 right-3 z-40 mx-auto flex max-w-md items-center justify-between gap-2.5 rounded-xl border border-[#D4AF37]/35 bg-[#1B2332]/96 px-3.5 py-2.5 text-xs text-[#E6EBF5] shadow-[0_12px_32px_rgba(0,0,0,0.55)] backdrop-blur-md lg:bottom-5 lg:left-auto lg:right-5 lg:top-auto"
+      className="mx-3 mt-3 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D4AF37]/35 bg-[#1B2332] px-3.5 py-2.5 text-xs text-[#E6EBF5] sm:mx-auto sm:w-full sm:max-w-lg"
     >
       <div className="flex min-w-0 flex-1 items-center gap-2">
         {needRefresh ? (

@@ -704,6 +704,8 @@ export default function App() {
             </header>
           )}
 
+          <SWUpdateBanner busy={Boolean(currentLesson) || (activeTab === 'jugar' && Boolean(activeGame)) || (activeTab==='analizar'&&analysisBusy) || activeTab==='entrenar'} />
+
           <main
             className={`min-w-0 flex-1 overflow-x-clip ${
               currentLesson
@@ -798,6 +800,8 @@ export default function App() {
               <Suspense fallback={<ViewLoadingFallback />}>
                 <ProgressView
                   profile={profile}
+                  onStartAssessment={async()=>{const {startAssessment}=await import('./services/progressAssessment.ts');await saveProfilePatch(p=>startAssessment(p));}}
+                  onAssessmentAnswer={async(id,uci)=>{const {recordAssessment}=await import('./services/progressAssessment.ts');await saveProfilePatch(p=>recordAssessment(p,id,uci));}}
                   skillStats={skillStats}
                   reviewQueue={reviewQueue} onStartTraining={(mode)=>{setTrainingFocus(mode);setActiveTab('entrenar');}}
                   completedLessonsCount={completedLessonsCount}
@@ -867,7 +871,7 @@ export default function App() {
       )}
 
       <OfflineIndicator />
-      <SWUpdateBanner busy={Boolean(currentLesson) || (activeTab === 'jugar' && Boolean(activeGame)) || (activeTab==='analizar'&&analysisBusy) || activeTab==='entrenar'} />
+
 
       {showOnboarding && (
         <Suspense fallback={<ViewLoadingFallback/>}><OnboardingModal

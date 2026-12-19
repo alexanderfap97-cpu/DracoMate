@@ -194,6 +194,8 @@ export async function importBackupPayload(rawJson: string): Promise<{ok: boolean
 
   const arrays: [unknown,string][]=[[data.lessonProgress,'lessonId'],[data.skillStats,'skill'],[data.games,'id'],[data.reviewQueue,'id']];
   if(arrays.some(([rows,key])=>!Array.isArray(rows)||rows.some(row=>!row||typeof row!=='object'||typeof row[key]!=='string'))||!Array.isArray(data.solvedPuzzleIds)||data.solvedPuzzleIds.some(x=>typeof x!=='string')||!Array.isArray(data.profile.unlockedAchievements)||!Array.isArray(data.profile.settings.unlockedThemeIds)||data.activeGame&&data.activeGame.id!=='current'||data.activeLesson&&data.activeLesson.id!=='current')return {ok:false,message:'Copia incompleta o dañada. No se ha modificado tu progreso.'};
+  const {validAssessmentData}=await import('../services/progressAssessment.ts');
+  if(!validAssessmentData(data.profile))return {ok:false,message:'La medición de aprendizaje de la copia está dañada. No se ha modificado tu progreso.'};
   try { await db.transaction(
     'rw',
     [db.profile, db.lessonProgress, db.skillStats, db.games, db.reviewQueue, db.meta,db.activeGame,db.activeLesson],

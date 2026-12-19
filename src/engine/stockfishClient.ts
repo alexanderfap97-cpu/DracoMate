@@ -7,6 +7,8 @@ interface SearchOptions {
   multiPv?: number;
   signal?: AbortSignal;
   cache?:boolean;
+  /** Native UCI calibrated limit; never used for analysis or beginner simulation. */
+  eloLimit?:number;
   onInfo?: (ev: EngineEvaluation) => void;
 }
 
@@ -28,9 +30,12 @@ export class StockfishClient {
     resolve: (results: EngineEvaluation[]) => void;
     reject: (err: Error) => void;
     multiPvMap: Map<number, EngineEvaluation>;
+    limited:boolean;
     onInfo?: (ev: EngineEvaluation) => void;
     timer: ReturnType<typeof setTimeout>;
   } | null = null;
+  private eloBounds:{min:number;max:number}|null=null;
+  private supportsLimit=false;
   private cache=new Map<string,EngineEvaluation[]>();
   private searchChain: Promise<unknown> = Promise.resolve();
 
@@ -70,6 +75,7 @@ export class StockfishClient {
         this.worker = worker;
 
         let uciOk = false;
+        this.eloBounds=null;this.supportsLimit=false;
         const timeout = setTimeout(() => {
           const msg = 'Stockfish 19 tardó demasiado en responder al iniciar.';
           this.terminateInternal();
@@ -91,6 +97,10 @@ export class StockfishClient {
             return;
           }
 
+          if(line.startsWith('option name UCI_Elo ')){
+            const bounds=line.match(/min (\d+) max (\d+)/);if(bounds)this.eloBounds={min:+bounds[1],max:+bounds[2]};return;
+          }
+          if(line.startsWith('option name UCI_LimitStrength ')){this.supportsLimit=true;return;}
           if (line === 'uciok') {
             uciOk = true;
             worker.postMessage('isready');
@@ -182,6 +192,10 @@ export class StockfishClient {
           if (matching) {
             const ordered = [matching, ...results.filter((r) => r !== matching)];
             results.splice(0, results.length, ...ordered);
+          } else if(current.limited){
+            // Limited-strength bestmove can deliberately differ from the search PV.
+            // Never attach the score of another move to the one actually played.
+            results.unshift({depth:results[0].depth,scoreCp:null,mateIn:null,bestMoveUci:bestMove,pv:[bestMove],multipv:1});
           } else {
             current.reject(new Error('La evaluación del motor no coincide con su mejor jugada.'));
             this.setStatus({state:'ready'});return;
@@ -209,7 +223,7 @@ export class StockfishClient {
   }
 
   async analyze(options: SearchOptions): Promise<EngineEvaluation[]> {
-    const key=`${options.fen}|${options.depth??10}|${options.movetimeMs??1500}|${options.multiPv??1}`;
+    const key=`${options.fen}|${options.depth??10}|${options.movetimeMs??1500}|${options.multiPv??1}|${options.eloLimit??'full'}`;
     const task = async () => {
       if (options.signal?.aborted) {
         throw new Error('Análisis cancelado');
@@ -219,6 +233,9 @@ export class StockfishClient {
       if(options.signal?.aborted)throw new Error('Análisis cancelado');
       if (!this.worker) throw new Error('Stockfish 19 no está disponible.');
 
+      if(options.eloLimit!==undefined&&(!this.supportsLimit||!this.eloBounds||!Number.isInteger(options.eloLimit)||options.eloLimit<this.eloBounds.min||options.eloLimit>this.eloBounds.max)){
+        throw new Error('El límite Elo pedido no es compatible con este motor.');
+      }
       const multiPv = Math.max(1, Math.min(16, options.multiPv ?? 1));
       const depth = options.depth ?? 10;
       const movetimeMs = options.movetimeMs ?? 1500;
@@ -254,11 +271,16 @@ export class StockfishClient {
             reject(err);
           },
           multiPvMap: new Map(),
+          limited:options.eloLimit!==undefined,
           onInfo: options.onInfo,
           timer,
         };
 
         this.setStatus({state: 'thinking'});
+        // Reset on every search: a weak play request must never contaminate analysis.
+        this.worker!.postMessage('setoption name Skill Level value 20');
+        this.worker!.postMessage(`setoption name UCI_LimitStrength value ${options.eloLimit!==undefined?'true':'false'}`);
+        if(options.eloLimit!==undefined)this.worker!.postMessage(`setoption name UCI_Elo value ${options.eloLimit}`);
         this.worker!.postMessage(`setoption name MultiPV value ${multiPv}`);
         this.worker!.postMessage(`position fen ${options.fen}`);
         this.worker!.postMessage(`go depth ${depth} movetime ${movetimeMs}`);

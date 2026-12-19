@@ -1,5 +1,6 @@
 import type {BotProfile, EngineEvaluation} from '../types/index.ts';
 import {Chess} from 'chess.js';
+import {attentionRate,selectiveAttentionMove} from './humanAttention.ts';
 import {tryPlayMove} from '../services/chessRules.ts';
 
 function evalToCp(ev: EngineEvaluation): number {
@@ -21,6 +22,10 @@ export function selectBotMoveFromCandidates(
 ): {uci: string; isIntentionalMistake: boolean} | null {
   const valid = candidates.filter((c) => c.bestMoveUci && (c.scoreCp!==null||c.mateIn!==null) && tryPlayMove(fen, c.bestMoveUci)).sort((a,b)=>evalToCp(b)-evalToCp(a));
   if (valid.length === 0) return null;
+  if (random()<attentionRate(bot.estimatedRating)){
+    const uci=selectiveAttentionMove(fen,bot,valid,random);
+    if(uci){const known=valid.find(c=>c.bestMoveUci===uci);return {uci,isIntentionalMistake:Boolean(known&&evalToCp(valid[0])-evalToCp(known)>=80)};}
+  }
   if (valid.length === 1) return {uci: valid[0].bestMoveUci, isIntentionalMistake: false};
 
   const bestScore = evalToCp(valid[0]);

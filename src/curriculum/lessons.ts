@@ -1,4 +1,6 @@
 import type {LessonDefinition} from '../types/index.ts';
+import {REAL_POSITION_LESSONS} from './realPositionLessons.ts';
+import {SKILL_WORKSHOPS} from './skillWorkshops.ts';
 import {CALCULATION_LESSON} from './calculation.ts';
 import {EXPANSION_LESSONS} from './lessonsExpansion.ts';
 
@@ -2412,5 +2414,7 @@ export const PUBLISHED_LESSONS: LessonDefinition[] = [
   },
   ...EXPANSION_LESSONS,
   CALCULATION_LESSON,
+  ...SKILL_WORKSHOPS,
+  ...REAL_POSITION_LESSONS,
 ];
 
