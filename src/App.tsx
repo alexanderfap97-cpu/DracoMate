@@ -12,6 +12,8 @@ import {PWAInstallButton} from './components/ui/PWAInstallButton.tsx';
 import {SWUpdateBanner} from './components/ui/SWUpdateBanner.tsx';
 import {PUBLISHED_LESSONS} from './curriculum/lessons.ts';
 import {AcademyView} from './features/academy/AcademyView.tsx';
+import type {trainingCatalog} from './services/trainingDeck.ts';
+import {ACADEMY_PUZZLES} from './data/puzzles.ts';
 import {validatePuzzlePack} from './services/puzzleFlow.ts';
 const LessonPlayer=lazy(()=>import('./features/academy/LessonPlayer.tsx').then(m=>({default:m.LessonPlayer})));
 import {OnboardingModal} from './features/academy/OnboardingModal.tsx';
@@ -53,7 +55,7 @@ import {
   db,
   ensureInitialData,
   exportBackupPayload,
-  getSolvedPuzzleIds,
+  getSolvedPuzzleIds,getSeenPositions,rememberPosition,
   importBackupPayload,
   markPuzzleSolved,
   resetAllProgress,
@@ -108,7 +110,15 @@ export default function App() {
   const [trainingFocus,setTrainingFocus]=useState<'default'|'adaptive'|'reviews'>('default');
   const [bundledPuzzles,setBundledPuzzles]=useState<AcademyPuzzle[]>([]);
   const [customPuzzles,setCustomPuzzles]=useState<AcademyPuzzle[]>([]);
-  const externalPuzzles=useMemo(()=>{const seen=new Set(bundledPuzzles.map(p=>p.id));return [...bundledPuzzles,...customPuzzles.filter(p=>!seen.has(p.id))];},[bundledPuzzles,customPuzzles]);
+  const [buildCatalog,setBuildCatalog]=useState<typeof trainingCatalog|null>(null);
+  const [seenPositions,setSeenPositions]=useState<string[]>([]);
+  const [packError,setPackError]=useState(false);
+  const [historyWarning,setHistoryWarning]=useState(false);
+  const catalog=useMemo(()=>buildCatalog?.(bundledPuzzles,customPuzzles)??[],[buildCatalog,bundledPuzzles,customPuzzles]);
+  const recordPosition=useCallback((key:string)=>{
+    setSeenPositions(old=>[...old.filter(x=>x!==key),key]);
+    void rememberPosition(key).catch(()=>setHistoryWarning(true));
+  },[]);
   const rightPaneRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -118,8 +128,9 @@ export default function App() {
   // Load verified, locally bundled, offline-capable CC0 Lichess packs.
   useEffect(() => {
     let cancelled = false;
-    Promise.all([400,600,800,1000,1200].map(band=>fetch('/data/lichess-'+band+'.json').then(r=>r.ok?r.json():[]).catch(()=>[])))
-      .then(packs=>packs.flat())
+    const packs=Promise.all([400,600,800,1000,1200].map(band=>fetch('/data/lichess-'+band+'.json').then(r=>r.ok?r.json():[]).catch(()=>[])));
+    Promise.all([packs,import('./services/trainingDeck.ts')])
+      .then(([loaded,deck])=>{if(!cancelled)setBuildCatalog(()=>deck.trainingCatalog);return loaded.flat();})
       .then((data: unknown) => {
         if (cancelled || !Array.isArray(data)) return;
         const valid = data.filter(
@@ -134,7 +145,7 @@ export default function App() {
         if (valid.length > 0) setBundledPuzzles(valid);
       })
       .catch(() => {
-        // Optional dataset not installed locally
+        if(!cancelled)setPackError(true);
       });
     return () => {
       cancelled = true;
@@ -159,7 +170,7 @@ export default function App() {
     setSkillStats(ss);
     setGames(gs);
     setReviewQueue(rq);
-    setSolvedPuzzleIds(sp);
+    setSolvedPuzzleIds(sp);setSeenPositions(await getSeenPositions());setHistoryWarning(false);
     setActiveGame(ag ?? null);
     setActiveLessonRecord(al ?? null);
     if (!prof.onboardingCompleted) setShowOnboarding(true);
@@ -765,7 +776,7 @@ export default function App() {
               </Suspense>
             ) : activeTab === 'entrenar' ? (
               <Suspense fallback={<ViewLoadingFallback />}>
-                <TrainView
+                {packError?<p role="alert" className="p-5">No se pudo cargar el entrenamiento. Vuelve a abrir la app con conexión.</p>:!buildCatalog?<ViewLoadingFallback/>:<TrainView
                   boardTheme={boardTheme}
                   showCoordinates={profile.settings.showCoordinates}
                   showLegalMoves={profile.settings.showLegalMoves}
@@ -776,10 +787,10 @@ export default function App() {
                   solvedPuzzleIds={solvedPuzzleIds}
                   reviewQueue={reviewQueue}
                   skillStats={skillStats}
-                  externalPuzzles={externalPuzzles}
+                  catalog={catalog} seenPositions={seenPositions} onSeen={recordPosition} historyWarning={historyWarning}
                   onSolvePuzzle={handleSolvePuzzle}
                   onCompleteReview={handleCompleteReview}
-                />
+                />}
               </Suspense>
             ) : activeTab === 'analizar' ? (
               <Suspense fallback={<ViewLoadingFallback />}>
@@ -811,7 +822,7 @@ export default function App() {
                   skillStats={skillStats}
                   reviewQueue={reviewQueue} onStartTraining={(mode)=>{setTrainingFocus(mode);setActiveTab('entrenar');}}
                   completedLessonsCount={completedLessonsCount}
-                  externalPuzzleCount={externalPuzzles.length}
+                  externalPuzzleCount={Math.max(0,catalog.length-ACADEMY_PUZZLES.length)}
                   importedPuzzleCount={customPuzzles.length}
                   onImportExternalPuzzles={handleImportCustomPuzzles}
                   onUpdateSettings={handleUpdateSettings}
