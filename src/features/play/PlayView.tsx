@@ -12,7 +12,8 @@ import {
   Swords,
 } from 'lucide-react';
 import {Chess} from 'chess.js';
-import {explainReply,SKILL_PROMPTS} from '../../services/learning.ts';
+import {positionCoach} from '../../services/positionCoach.ts';
+import {explainReply} from '../../services/learning.ts';
 import {BotAvatar} from '../../components/chess/BotAvatar.tsx';
 import {ChessBoard} from '../../components/chess/ChessBoard.tsx';
 import {MentorCard} from '../../components/mentors/MentorCard.tsx';
@@ -53,6 +54,7 @@ interface PlayViewProps {
   soundEnabled: boolean;
   hapticsEnabled: boolean;
   activeGame: ActiveGameRecord | null;
+  skillStats:import('../../types/index.ts').SkillProgress[];
   games:SavedGameRecord[];
   guidedCompletedIds:string[];
   onGuidedComplete:(id:string)=>void;
@@ -81,7 +83,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
   soundEnabled,
   hapticsEnabled,
   activeGame,
-  games,guidedCompletedIds,onGuidedComplete,onGuidedAttempt,
+  skillStats,games,guidedCompletedIds,onGuidedComplete,onGuidedAttempt,
   onSaveActiveGame,
   onFinishGame,
   onOpenAnalyze,
@@ -256,6 +258,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
         }
 
         const nextMoves = [...currentMoves, played.move.san];
+        setCoachFeedback('');
         setFen(played.nextFen);
         setMovesSan(nextMoves);
         setLastMove({from: played.move.from, to: played.move.to});
@@ -348,6 +351,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
     setFreeDepth(ctx.depth);
     setPlayerColor(activeGame.playerColor);
     setOrientation(activeGame.playerColor);
+    setCoachFeedback('');
     setFen(activeGame.fen);
     setMovesSan(activeGame.movesSan);
     setLastMove(null);
@@ -415,6 +419,8 @@ export const PlayView: React.FC<PlayViewProps> = ({
     const result = playerColor === 'w' ? '0-1' : '1-0';
     persistFinalGame(fen, movesSan, result, 'Partida abandonada');
   };
+
+  const liveGuide=useMemo(()=>coach&&gameState==='PLAYING'?positionCoach(fen,playerColor,skillStats):'Mientras responde el rival, calcula su jaque o captura más incómodos.',[coach,gameState,fen,playerColor,skillStats]);
 
   // Guided game handlers
   const openGuidedGame = (g: GuidedGame) => {
@@ -635,7 +641,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
               </div>
             )}
 
-            {gameState!=='GAME_OVER'&&<div className="rounded-xl border border-[#7853BA]/35 bg-[#1B2332] p-3"><div className="flex items-center justify-between gap-2"><span className="text-sm font-semibold text-[#D6CDF5]">Varkhan · guía de pensamiento</span><button role="switch" aria-checked={coach} onClick={()=>setCoach(v=>!v)} className="min-h-[44px] rounded-lg border border-white/15 px-3 text-xs">{coach?'Activado':'Desactivado'}</button></div>{coach&&<p aria-live="polite" className="text-sm text-[#E6EBF5]/90">{coachFeedback||SKILL_PROMPTS[new Chess(fen).isCheck()?'threats':movesSan.length<16?'development':new Chess(fen).board().flat().filter(p=>p&&p.type!=='k'&&p.type!=='p').length<=4?'endgames':'strategy']}</p>}</div>}
+            {gameState!=='GAME_OVER'&&<div className="rounded-xl border border-[#7853BA]/35 bg-[#1B2332] p-3"><div className="flex items-center justify-between gap-2"><span className="text-sm font-semibold text-[#D6CDF5]">Varkhan · guía de pensamiento</span><button role="switch" aria-checked={coach} onClick={()=>setCoach(v=>!v)} className="min-h-[44px] rounded-lg border border-white/15 px-3 text-xs">{coach?'Activado':'Desactivado'}</button></div>{coach&&<p aria-live="polite" className="text-sm text-[#E6EBF5]/90">{coachFeedback||liveGuide}</p>}</div>}
             {/* Mobile 1-line horizontal move tape */}
             <div className="no-scrollbar flex items-center gap-2 overflow-x-auto rounded-xl border border-white/8 bg-[#151B27] px-3 py-2 font-mono text-xs tabular-nums md:hidden">
               {movesSan.length === 0 ? (

@@ -12,7 +12,7 @@ import {PWAInstallButton} from './components/ui/PWAInstallButton.tsx';
 import {SWUpdateBanner} from './components/ui/SWUpdateBanner.tsx';
 import {PUBLISHED_LESSONS} from './curriculum/lessons.ts';
 import {AcademyView} from './features/academy/AcademyView.tsx';
-import type {trainingCatalog} from './services/trainingDeck.ts';
+import type {TrainingPuzzle} from './services/trainingDeck.ts';
 import {ACADEMY_PUZZLES} from './data/puzzles.ts';
 import {validatePuzzlePack} from './services/puzzleFlow.ts';
 const LessonPlayer=lazy(()=>import('./features/academy/LessonPlayer.tsx').then(m=>({default:m.LessonPlayer})));
@@ -95,7 +95,11 @@ export default function App() {
   const [lessonProgress, setLessonProgress] = useState<LessonProgressRecord[]>([]);
   const [skillStats, setSkillStats] = useState<SkillProgress[]>([]);
   const [games, setGames] = useState<SavedGameRecord[]>([]);
-  const [reviewQueue, setReviewQueue] = useState<ReviewItemRecord[]>([]);
+  const [storedReviews, setReviewQueue] = useState<ReviewItemRecord[]>([]);
+  // Retire the movement drill without deleting the learner's historical records.
+  const reviewQueue = useMemo(() => storedReviews.filter(
+    item => !item.refId?.startsWith('work-mobility-')
+  ), [storedReviews]);
   const [solvedPuzzleIds, setSolvedPuzzleIds] = useState<string[]>([]);
   const [activeGame, setActiveGame] = useState<ActiveGameRecord | null>(null);
   const [activeLessonRecord, setActiveLessonRecord] = useState<ActiveLessonRecord | null>(null);
@@ -108,13 +112,15 @@ export default function App() {
   const [autoReviewId,setAutoReviewId]=useState<string|null>(null);
   const [selectedAnalyzeGameId, setSelectedAnalyzeGameId] = useState<string | null>(null);
   const [trainingFocus,setTrainingFocus]=useState<'default'|'adaptive'|'reviews'>('default');
-  const [bundledPuzzles,setBundledPuzzles]=useState<AcademyPuzzle[]>([]);
+
   const [customPuzzles,setCustomPuzzles]=useState<AcademyPuzzle[]>([]);
-  const [buildCatalog,setBuildCatalog]=useState<typeof trainingCatalog|null>(null);
+  const [buildCatalog,setBuildCatalog]=useState<((custom:AcademyPuzzle[])=>TrainingPuzzle[])|null>(null);
+  const [partialPack,setPartialPack]=useState(false);
+  const [reloadPack,setReloadPack]=useState(0);
   const [seenPositions,setSeenPositions]=useState<string[]>([]);
   const [packError,setPackError]=useState(false);
   const [historyWarning,setHistoryWarning]=useState(false);
-  const catalog=useMemo(()=>buildCatalog?.(bundledPuzzles,customPuzzles)??[],[buildCatalog,bundledPuzzles,customPuzzles]);
+  const catalog=useMemo(()=>buildCatalog?.(customPuzzles)??[],[buildCatalog,customPuzzles]);
   const recordPosition=useCallback((key:string)=>{
     setSeenPositions(old=>[...old.filter(x=>x!==key),key]);
     void rememberPosition(key).catch(()=>setHistoryWarning(true));
@@ -125,32 +131,25 @@ export default function App() {
     rightPaneRef.current?.scrollTo({top: 0});
   }, [activeTab, currentLesson]);
 
-  // Load verified, locally bundled, offline-capable CC0 Lichess packs.
+  // Workbox precaches the files. Parse them only when the bank is needed.
+  const needsBank=activeTab==='entrenar'||activeTab==='progreso';
   useEffect(() => {
+    if(!needsBank||buildCatalog)return;
     let cancelled = false;
-    const packs=Promise.all([400,600,800,1000,1200].map(band=>fetch('/data/lichess-'+band+'.json').then(r=>r.ok?r.json():[]).catch(()=>[])));
-    Promise.all([packs,import('./services/trainingDeck.ts')])
-      .then(([loaded,deck])=>{if(!cancelled)setBuildCatalog(()=>deck.trainingCatalog);return loaded.flat();})
-      .then((data: unknown) => {
-        if (cancelled || !Array.isArray(data)) return;
-        const valid = data.filter(
-          (item): item is AcademyPuzzle =>
-            Boolean(item) &&
-            typeof item === 'object' &&
-            typeof (item as AcademyPuzzle).id === 'string' &&
-            typeof (item as AcademyPuzzle).fen === 'string' &&
-            Array.isArray((item as AcademyPuzzle).solutionMovesUci) &&
-            (item as AcademyPuzzle).solutionMovesUci.length > 0,
-        );
-        if (valid.length > 0) setBundledPuzzles(valid);
-      })
-      .catch(() => {
-        if(!cancelled)setPackError(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    import('./services/trainingDeck.ts').then(async deck=>{
+      const {base,packs,partial}=await deck.loadTrainingPacks();
+      if(cancelled)return;
+      setPartialPack(partial);
+      setBuildCatalog(()=> (custom:AcademyPuzzle[])=>deck.trainingCatalog(base,custom,packs));
+    }).catch(()=>{if(!cancelled)setPackError(true);});
+    return ()=>{cancelled=true;};
+  }, [needsBank,buildCatalog,reloadPack]);
+  const retryBank=()=>{
+    setPackError(false);
+    setPartialPack(false);
+    setBuildCatalog(null);
+    setReloadPack(n=>n+1);
+  };
 
   const loadAllFromDb = useCallback(async () => {
     const prof = await ensureInitialData();
@@ -241,12 +240,13 @@ export default function App() {
     estimatedEloBand: string;
   }) => {
     const already=(await db.profile.get('local'))?.placementCompleted;
-    if(!already)for (const [skill, score] of Object.entries(result.skillScores) as Array<
-      [SkillKey, {correct: number; total: number}]
-    >) {
-      for (let i = 0; i < score.correct; i++) await updateSkillStat(skill, true);
-      for (let i = 0; i < score.total - score.correct; i++) await updateSkillStat(skill, false);
-    }
+    const at=Date.now();
+    await db.transaction('rw',db.skillStats,async()=>{
+      for(const stat of await db.skillStats.toArray()){
+        const score=result.skillScores[stat.skill];
+        if(score?.total)await db.skillStats.update(stat.skill,{diagnostic:{...score,at}});
+      }
+    });
     await saveProfilePatch((prev) => {
       const unlocked = new Set(prev.unlockedAchievements);
       unlocked.add('evaluado');
@@ -763,6 +763,7 @@ export default function App() {
                   animationsEnabled={profile.settings.animationsEnabled}
                   soundEnabled={profile.settings.soundEnabled}
                   hapticsEnabled={profile.settings.hapticsEnabled}
+                  skillStats={skillStats}
                   activeGame={activeGame}
                   games={games}
                   guidedCompletedIds={profile.guidedCompletedIds??[]} onGuidedComplete={handleGuidedComplete} onGuidedAttempt={handleRecordExerciseAttempt}
@@ -776,7 +777,11 @@ export default function App() {
               </Suspense>
             ) : activeTab === 'entrenar' ? (
               <Suspense fallback={<ViewLoadingFallback />}>
-                {packError?<p role="alert" className="p-5">No se pudo cargar el entrenamiento. Vuelve a abrir la app con conexión.</p>:!buildCatalog?<ViewLoadingFallback/>:<TrainView
+                {(packError||partialPack)&&<div role="alert" className="mx-auto max-w-xl p-4 text-sm text-amber-200">
+                  {packError?'No se pudo abrir el entrenamiento.':'Falta parte del banco. Puedes practicar con las posiciones disponibles.'}
+                  <button onClick={retryBank} className="ml-2 min-h-11 underline">Reintentar carga</button>
+                </div>}
+                {packError?null:!buildCatalog?<ViewLoadingFallback/>:<TrainView
                   boardTheme={boardTheme}
                   showCoordinates={profile.settings.showCoordinates}
                   showLegalMoves={profile.settings.showLegalMoves}
@@ -893,7 +898,7 @@ export default function App() {
       {showOnboarding && (
         <Suspense fallback={<ViewLoadingFallback/>}><OnboardingModal
           soundEnabled={profile.settings.soundEnabled}
-          onSkipToFundamentals={handleSkipOnboarding}
+          onSkipAssessment={handleSkipOnboarding}
           onCompletePlacement={handleCompletePlacement}
         /></Suspense>
       )}

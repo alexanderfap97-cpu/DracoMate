@@ -1,4 +1,4 @@
-import React, {useMemo, useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {
   CheckCircle2,
   ChevronLeft,
@@ -53,17 +53,10 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
   const resumeTarget = activeLesson
     ? PUBLISHED_LESSONS.find((l) => l.id === activeLesson.lessonId) ?? null
     : null;
-  const nextLessonTarget =
-    resumeTarget ??
-    recommendLesson(PUBLISHED_LESSONS,lessonProgressMap,learningFocus(skillStats,reviewQueue).skill,skillStats.some(s=>s.attempts>0),profile.recommendedUnitId);
-
-  const defaultUnitId = useMemo(() => {
-    if (resumeTarget) return resumeTarget.unitId;
-    if (profile.recommendedUnitId) return profile.recommendedUnitId;
-    return nextLessonTarget?.unitId ?? CURRICULUM_UNITS[0].id;
-  }, [resumeTarget, profile.recommendedUnitId, nextLessonTarget?.unitId]);
-
-  const [selectedUnitId, setSelectedUnitId] = useState<string>(defaultUnitId);
+  const focus=learningFocus(skillStats,reviewQueue);
+  const nextLessonTarget=resumeTarget??recommendLesson(PUBLISHED_LESSONS,lessonProgressMap,focus.skill,skillStats);
+  const [selectedUnitId,setSelectedUnitId]=useState(nextLessonTarget.unitId);
+  useEffect(()=>setSelectedUnitId(nextLessonTarget.unitId),[nextLessonTarget.unitId]);
   const [showAllMap, setShowAllMap] = useState(false);
 
   const selectedUnitIdx = Math.max(
@@ -81,7 +74,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
       unitLessons.length > 0 ? Math.round((unitDoneCount / unitLessons.length) * 100) : 0;
     const allUnitDone = unitLessons.length > 0 && unitDoneCount === unitLessons.length;
     const mentor = MENTORS[unit.mentorId];
-    const isRecommended = profile.recommendedUnitId === unit.id;
+    const isRecommended = nextLessonTarget.unitId === unit.id;
 
     return (
       <div
@@ -241,7 +234,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                 Domina el tablero. Despierta al dragón.
               </h1>
               <p className="mt-2 hidden max-w-xl text-sm leading-relaxed text-[#98A4BA] lg:block">
-                Avanza por 12 etapas guiadas por Varkhan y Aelyra.{' '}
+                Activa tus piezas, detecta amenazas y calcula la respuesta rival.{' '}
                 <span className="font-mono text-[#E6EBF5] tabular-nums">
                   {completedCount}/{PUBLISHED_LESSONS.length}
                 </span>{' '}
@@ -438,7 +431,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
             const allUnitDone =
               unitLessons.length > 0 &&
               unitLessons.every((l) => lessonProgressMap.get(l.id)?.status === 'completed');
-            const isRecommended = profile.recommendedUnitId === unit.id;
+            const isRecommended = nextLessonTarget.unitId === unit.id;
 
             return (
               <div id={`map-${unit.id}`} key={unit.id} className="relative min-w-0 scroll-mt-5">

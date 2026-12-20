@@ -37,23 +37,46 @@ export const SKILL_PROMPTS: Record<SkillKey,string>={
   endgames:'Activa el rey, calcula tiempos y vigila los peones pasados.',
   strategy:'Encuentra tu pieza menos activa y propón una mejora concreta.',
 };
-export function learningFocus(skills:SkillProgress[], queue:ReviewItemRecord[],now=Date.now()){
-  const due=queue.filter(q=>q.dueAt<=now);
-  const studied=skills.filter(s=>s.attempts>0);
-  const weakest=[...studied].sort((a,b)=>a.masteryScore-b.masteryScore||Number(a.lastPracticedAt??0)-Number(b.lastPracticedAt??0))[0];
-  const skill=due[0]?.skill??weakest?.skill??'vision';
-  return {skill,due:due.length,reason:due.length?'Recupera de memoria las posiciones que te costaron.':weakest?'Refuerza la habilidad con menos evidencia de dominio.':'Comienza por reconocer las amenazas y piezas desprotegidas.',prompt:SKILL_PROMPTS[skill],label:SKILL_LABELS[skill]};
+// The diagnostic selects the starting point. Independent board practice takes
+// over as soon as it is newer, without granting mastery for repeated exams.
+function currentScore(s?:SkillProgress){
+  if(!s)return undefined;
+  const d=s.diagnostic;
+  if(d?.total&&d.at>=(s.lastPracticedAt??0))return 100*d.correct/d.total;
+  if(!s.attempts)return undefined;
+  if(d?.total&&s.evidence){
+    const recent=Object.values(s.evidence).filter(e=>e.lastAt>d.at);
+    if(recent.length<8)return 100*(d.correct+recent.reduce((total,e)=>total+e.score,0))/(d.total+recent.length);
+  }
+  return s.evidence?s.masteryScore:100*s.correct/s.attempts;
 }
-export function recommendLesson(lessons:LessonDefinition[], progress:Map<string,LessonProgressRecord>,skill:SkillKey,hasEvidence:boolean,preferredUnit?:string){
+export function learningFocus(skills:SkillProgress[],queue:ReviewItemRecord[],now=Date.now()){
+  const due=queue.filter(q=>q.dueAt<=now).sort((a,b)=>a.dueAt-b.dueAt);
+  const score=(key:SkillKey)=>currentScore(skills.find(s=>s.skill===key));
+  const development=score('development'),tactics=score('tactics');
+  const core:SkillKey=(development??0)<75 && (development??0)<=(tactics??0)?'development':'tactics';
+  const weakest=skills.filter(s=>(currentScore(s)??100)<65).sort((a,b)=>currentScore(a)!-currentScore(b)!)[0];
+  const skill=due[0]?.skill??((development??0)>=75&&(tactics??0)>=75&&weakest?weakest.skill:core);
+  const reason=due.length?'Recupera de memoria las posiciones que te costaron.':
+    score(skill)===undefined?(skill==='development'?'Desarrolla una pieza con una amenaza concreta.':'Comprueba si puedes aprovechar una pieza mal defendida.'):
+    score(skill)!>=75?'Prueba el patrón en una posición nueva y calcula la respuesta rival.':'Practica este objetivo sin pistas antes de subir la dificultad.';
+  return {skill,due:due.length,reason,prompt:SKILL_PROMPTS[skill],label:SKILL_LABELS[skill]};
+}
+export function recommendLesson(lessons:LessonDefinition[], progress:Map<string,LessonProgressRecord>,skill:SkillKey,stats:SkillProgress[]){
   const pending=lessons.filter(l=>progress.get(l.id)?.status!=='completed');
   const available=pending.filter(l=>l.prerequisites.every(id=>progress.get(id)?.status==='completed'||!lessons.some(x=>x.id===id)));
-  return (hasEvidence?available.find(l=>l.skill===skill):undefined)??available.find(l=>l.unitId===preferredUnit)??available[0]??pending[0]??lessons.find(l=>l.skill===skill)??lessons[0];
+  const strength=currentScore(stats.find(s=>s.skill===skill))??0;
+  const route=skill==='development'?(strength<50?['workshop-development','workshop-initiative']:['workshop-initiative','workshop-development']):
+    skill==='tactics'?(strength>=75?['real-discovered','real-deflect','real-pin','real-fork']:['real-fork','real-pin','real-skewer']):[];
+  const target=route.map(id=>available.find(l=>l.id===id)).find(Boolean);
+  return target??available.find(l=>l.skill===skill)??available.find(l=>l.skill==='development'||l.skill==='tactics')??available[0]??pending[0]??lessons.find(l=>l.skill===skill)??lessons[0];
 }
 export function choosePracticePuzzles(puzzles:AcademyPuzzle[],skill:SkillKey,stats:SkillProgress[], solved:string[],limit=5){
   const target=stats.find(s=>s.skill===skill);
-  const rating=target&&target.attempts>=4?Math.round(550+Math.max(0,target.masteryScore)*9):550;
+  const rating=Math.round(550+(currentScore(target)??0)*9);
   const seen=new Set(solved);
-  const normalized=(p:AcademyPuzzle)=>Math.abs(p.rating-rating)+(p.skill===skill?0:500)+(seen.has(p.id)?1600:0);
+  const match=(p:AcademyPuzzle)=>p.skill===skill||(skill==='threats'&&p.skill==='safety')||(skill==='vision'&&p.skill==='tactics')||(skill==='strategy'&&p.skill==='development');
+  const normalized=(p:AcademyPuzzle)=>Math.abs(p.rating-rating)+(match(p)?0:1200)+(seen.has(p.id)?1600:0);
   return [...puzzles].sort((a,b)=>Math.floor(normalized(a)/100)-Math.floor(normalized(b)/100)).slice(0,limit);
 }
 export function criticalSkill(move: Pick<AnalyzedMove,'fenBefore'|'fenAfter'|'uci'|'bestMoveUci'|'replyLine'|'mateAfter'|'mateBefore'|'color'>):SkillKey {

@@ -9,4 +9,4 @@
 - **Lucide React** — ISC.
 - **Motion** — MIT.
 - **Vite / vite-plugin-pwa / Vitest** — MIT.
-- **Lichess Puzzle Database** (opcional mediante script de importación `scripts/import-lichess-puzzles.mjs`) — CC0 Public Domain.
+- [Lichess Puzzle Database](https://database.lichess.org/#puzzles) — CC0. Se incluyen posiciones, variantes y etiquetas de partidas. DracoMate redacta las pistas en español y deriva 269 defensas desde las posiciones anteriores al error original.

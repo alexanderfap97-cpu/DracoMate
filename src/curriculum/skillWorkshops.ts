@@ -25,14 +25,19 @@ function move(id:string,title:string,prompt:string,fen:string,allowed:Move[],pri
 function lesson(id:string,unitId:string,title:string,concept:string,skill:SkillKey,mentorId:MentorId,exercises:LessonExercise[],difficulty:1|2|3=2):LessonDefinition{
  return {id,unitId,order:100,title,subtitle:concept,nodeType:'lesson',skill,difficulty,mentorId,objectives:[concept,'Reconocer el criterio en cinco posiciones distintas.','Explicar por qué una opción cumple el objetivo antes de ejecutarla.'],prerequisites:[],conceptSummary:concept,summaryTakeaways:[concept,'La solución cumple una condición específica; no significa que sea la única mejor jugada de una partida real.'],xpReward:75+difficulty*5,crystalReward:15,published:true,exercises};
 }
-const mobility:[string,Square][]=[
- [opening('e4 e5'),'g1'],[opening('d4 d5 c4 e6'),'c1'],[opening('e4 c5 Nf3 Nc6'),'f1'],
- [opening('d4 Nf6 Nf3 g6 c4 Bg7'),'b1'],[opening('e4 e5 Nf3 Nc6 Bb5 a6'),'b5']
+// Instead of listing a piece's legal destinations, make a useful move in an opening.
+const initiative:[string,string,string,string,string][]=[
+ ['e4 d5 exd5 Qxd5','b1c3','Gana un tiempo','Desarrolla un caballo atacando a la dama de d5.','Nc3 ataca la dama y controla d5 y e4. Si la dama se retira, has sacado una pieza mientras el rival vuelve a mover la misma.'],
+ ['e4 e5 Qh5','b8c6','Defiende con desarrollo','Juegan negras. Defiende el peón de e5 con un caballo sin obstruir el peón de d7.','Nc6 protege e5 y controla d4. Si las blancas añaden Bc4, comprueba la amenaza sobre f7 antes de continuar.'],
+ ['d4 Nf6 c4 e6 Nc3','f8b4','Reduce el control del centro','Juegan negras. Desarrolla un alfil clavando el caballo de c3 contra su rey.','Bb4 impide que el caballo se mueva mientras dure la clavada y dificulta el avance e4. Además deja libre f8 para el enroque.'],
+ ['e4 e5 Nf3 Nc6 Bc4','g8f6','Crea una amenaza','Juegan negras. Saca la pieza que falta para poder enrocar corto y ataca e4.','Nf6 presiona el centro y despeja g8. Antes de enrocar, calcula cómo responderías a Ng5 contra f7.'],
+ ['d4 d5 c4 e6 Nc3 Nf6','c1g5','Clavada relativa','Juegan blancas. Desarrolla un alfil para clavar el caballo de f6 contra la dama.','Bg5 presiona al defensor de d5. El caballo puede moverse legalmente, pero entonces el alfil apunta a la dama de d8.'],
 ];
-const mobilityExercises=mobility.map(([fen,sq],i)=>{
- const b=new Chess(fen),p=b.get(sq)!;
- const targets=[...new Set(b.moves({square:sq,verbose:true}).map(m=>m.to))];
- return select('work-mobility-'+i,'Movilidad de '+PIECE_NAMES_ES[p.type],`Marca todos los destinos legales de la pieza en ${sq}. Incluye capturas; no marques las piezas propias ni las casillas prohibidas.`,fen,targets,'La movilidad es la cantidad de destinos legales disponibles; las piezas propias pueden bloquear el camino.');
+const initiativeExercises=initiative.map(([line,answer,title,prompt,why],i):LessonExercise=>{
+ const fen=opening(line),b=new Chess(fen);
+ const ex=move('initiative-'+i,title,prompt,fen,b.moves({verbose:true}).filter(m=>uci(m)===answer),why);
+ return {...ex,successExplanation:why,errorExplanation:'Comprueba si tu pieza entra en juego y cumple el segundo objetivo. '+prompt,
+ hints:['Busca una pieza menor que aún esté en su casilla inicial.','Visualiza la línea de ataque o defensa que necesitas crear.',ex.hints[2],ex.hints[3],ex.hints[4]]};
 });
 const checks:[string,Square][]=[
  ['8/8/1p1r4/p1p3k1/P1P5/1PP4P/4KN2/8 w - - 7 51','f2'],
@@ -101,7 +106,7 @@ const structureExercises=structures.map(([fen,key],i)=>{
  return select('work-structure-'+i,'Detecta peones '+labels[key],`Marca TODOS los peones ${c==='w'?'blancos':'negros'} ${labels[key]}. ${rules[key]}`,fen,pawnStructure(fen,c)[key],rules[key]);
 });
 export const SKILL_WORKSHOPS=[
- lesson('workshop-mobility','unit-1','Movilidad real de las piezas','Distingue casillas geométricas de destinos realmente legales.','vision','aelyra',mobilityExercises,1),
+ lesson('workshop-initiative','unit-3','Desarrollo con iniciativa','Activa un caballo o alfil mientras atacas, defiendes el centro o creas una clavada.','development','aelyra',initiativeExercises,2),
  lesson('workshop-checks','unit-2','Detecta todos los jaques','Antes de elegir, inventaría los jaques legales de una pieza.','threats','varkhan',checksExercises,1),
  lesson('workshop-development','unit-3','Desarrollar con un propósito','Conecta el desarrollo de piezas con el control de casillas centrales.','development','varkhan',developmentExercises,1),
  lesson('workshop-escape','unit-4','Responder correctamente al jaque','Practica las tres familias de respuestas al jaque sin confiar en una sola.','safety','aelyra',escapeExercises,1),

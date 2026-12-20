@@ -2,7 +2,7 @@ import {test, expect} from '@playwright/test';
 
 test.beforeEach(async ({page}) => {
   await page.goto('/');
-  await page.getByRole('button', {name: 'Empezar desde fundamentos'}).click();
+  await page.getByRole('button', {name: 'Ir a la academia'}).click();
 });
 test('reproduce el castigo y la alternativa en la misma posición, sin alterar la partida', async ({page}) => {
   const btn = (name: string) => page.getByRole('button', {name, exact: true}).filter({visible: true}).first();

@@ -4,11 +4,13 @@ test.describe('Inteligencia pedagógica',()=>{
   test.skip(!['desktop-1440','mobile-390'].includes(testInfo.project.name),'Flujos pedagógicos representativos de PC y móvil');
   await page.goto('/');
   await expect(page.getByRole('heading',{name:/Domina el tablero/})).toBeVisible();
-  const skip=page.getByRole('button',{name:'Empezar desde fundamentos'});
+  const skip=page.getByRole('button',{name:'Ir a la academia'});
   if(await skip.isVisible())await skip.click();
  });
  test('una selección incorrecta de casillas se convierte en un repaso real y persiste offline',async({page,context})=>{
-  await page.getByRole('button',{name:/Empezar ahora/}).click();
+  const all=page.getByRole('button',{name:'Ver todas',exact:true});
+  if(await all.isVisible())await all.click();
+  await page.getByRole('button',{name:/Piezas atacadas e indefensas/}).filter({visible:true}).first().click();
   await page.getByRole('button',{name:/Comenzar práctica/}).click();
   const board=page.getByRole('grid',{name:'Tablero de ajedrez'});
   await board.locator('[data-square="a1"]').click();

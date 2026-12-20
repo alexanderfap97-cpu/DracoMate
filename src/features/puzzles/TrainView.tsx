@@ -5,6 +5,7 @@ import {MentorCard} from '../../components/mentors/MentorCard.tsx';
 import {
   explainTrainingMate,
   makeDeck,
+  mixedDeck,
   matching,
   practiceDeck,
   skillToFilter,
@@ -16,7 +17,12 @@ import {
   type TrainingPuzzle,
 } from '../../services/trainingDeck.ts';
 import {playSound, triggerHaptic} from '../../services/audio.ts';
-import {isMoveMateInOne, localizeNotationTextEs, tryPlayMove} from '../../services/chessRules.ts';
+import {
+  PIECE_NAMES_ES,
+  isMoveMateInOne,
+  localizeNotationTextEs,
+  tryPlayMove,
+} from '../../services/chessRules.ts';
 import {puzzleStart, puzzleStep} from '../../services/puzzleFlow.ts';
 import {learningFocus} from '../../services/learning.ts';
 import {formatSanEs} from '../../services/chessRules.ts';
@@ -106,9 +112,14 @@ export const TrainView: React.FC<TrainViewProps> = ({
     if (initialMode === 'adaptive')
       return practiceDeck(fresh, learningFocus(skillStats, reviewQueue).skill, skillStats);
     // A single introductory mate on a new profile, followed by a shuffled queue.
-    if (!seen.size && !solvedPuzzleIds.length && fresh[0]?.id === 'ac-puz-01')
-      return [fresh[0], ...makeDeck(fresh.slice(1))];
-    return makeDeck(fresh);
+    if (
+      !seen.size &&
+      !solvedPuzzleIds.length &&
+      !skillStats.some((s) => s.diagnostic || s.attempts) &&
+      fresh[0]?.id === 'ac-puz-01'
+    )
+      return [fresh[0], ...mixedDeck(fresh.slice(1), skillStats)];
+    return mixedDeck(fresh, skillStats);
   });
   const [adaptiveDone, setAdaptiveDone] = useState(false);
   const [adaptiveCorrect, setAdaptiveCorrect] = useState(0);
@@ -153,6 +164,26 @@ export const TrainView: React.FC<TrainViewProps> = ({
       : currentPuzzle?.mate
         ? 'Combinación larga'
         : (currentPuzzle?.title ?? '');
+  const hintText = useMemo(() => {
+    if (!showHint || !currentPuzzle || mode !== 'puzzles') return '';
+    const step = tryPlayMove(
+      displayFenOverride ?? puzzleStart(currentPuzzle) ?? currentPuzzle.fen,
+      currentPuzzle.solutionMovesUci[solutionIndex],
+    );
+    if (!step) return currentPuzzle.hint;
+    const {piece, from, san, captured} = step.move;
+    const cue =
+      solutionIndex === 0
+        ? currentPuzzle.hint
+        : san.endsWith('#')
+          ? 'Busca el remate.'
+          : san.endsWith('+')
+            ? 'Busca un jaque.'
+            : captured
+              ? 'Revisa las capturas disponibles.'
+              : 'Calcula la siguiente amenaza.';
+    return cue + ' Fíjate en la pieza de ' + from + ' (' + PIECE_NAMES_ES[piece] + ').';
+  }, [showHint, currentPuzzle, mode, displayFenOverride, solutionIndex]);
   const currentReview = reviewSnapshot ?? dueReviews[reviewIdx % Math.max(1, dueReviews.length)];
 
   const weakestSkill = useMemo(
@@ -297,7 +328,9 @@ export const TrainView: React.FC<TrainViewProps> = ({
     const next =
       kind === 'adaptive'
         ? practiceDeck(candidates, learningFocus(skillStats, reviewQueue).skill, skillStats)
-        : makeDeck(candidates, seenPositions.at(-1));
+        : theme === 'todos' && kind === 'normal'
+          ? mixedDeck(candidates, skillStats, seenPositions.at(-1))
+          : makeDeck(candidates, seenPositions.at(-1));
     setFilter(theme);
     setDifficulty(level);
     setDeck(next);
@@ -622,7 +655,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
                       rel="noreferrer"
                       className="text-[#D4AF37] underline"
                     >
-                      Partida original
+                      {currentPuzzle.defensive ? 'Posición de origen' : 'Partida original'}
                     </a>
                   )}
                   <span aria-hidden="true">·</span>
@@ -666,7 +699,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
                 feedback
                   ? feedback.text
                   : showHint && mode === 'puzzles' && currentPuzzle
-                    ? `Pista: ${currentPuzzle.hint}`
+                    ? `Pista: ${hintText}`
                     : mode === 'reviews' && currentReview
                       ? currentReview.prompt
                       : `${turnText} · ${prompt}`,
@@ -682,7 +715,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
                   feedback
                     ? feedback.text
                     : showHint && mode === 'puzzles' && currentPuzzle
-                      ? `Pista: ${currentPuzzle.hint}`
+                      ? `Pista: ${hintText}`
                       : mode === 'reviews' && currentReview
                         ? currentReview.prompt
                         : `${turnText}. ${prompt}`,
