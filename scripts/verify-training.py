@@ -78,21 +78,22 @@ def defense(board):
     return safe[0] if safe else None
 
 
-index = {}
-for band in (400, 600, 800, 1000, 1200):
-    for p in json.loads(Path(f'public/data/lichess-{band}.json').read_text()):
-        b = chess.Board(p['fen'])
-        save = defense(b)
-        if save == p['setupMoveUci']:
-            save = None  # avoid leading directly to the original puzzle
-        b.push_uci(p['setupMoveUci'])
-        start = b.copy()
-        line = p['solutionMovesUci']
-        for move in line:
-            b.push_uci(move)
-        n = (len(line) + 1) // 2 if b.is_checkmate() and len(line) % 2 else 0
-        if 0 < n <= 3 and not verify(start.copy(), line, n):
-            raise ValueError(p['id'])
-        index[p['id']] = [start.fen(), n, save or '']
-Path('src/data/trainingIndex.json').write_text(json.dumps(index, separators=(',', ':')) + '\n')
-print('Verified', len(index), 'positions.', sum(bool(v[2]) for v in index.values()), 'additional defenses.')
+if __name__ == "__main__":
+    index = {}
+    for band in (400, 600, 800, 1000, 1200):
+        for p in json.loads(Path(f'public/data/lichess-{band}.json').read_text()):
+            b = chess.Board(p['fen'])
+            save = defense(b)
+            if save == p['setupMoveUci']:
+                save = None  # avoid leading directly to the original puzzle
+            b.push_uci(p['setupMoveUci'])
+            start = b.copy()
+            line = p['solutionMovesUci']
+            for move in line:
+                b.push_uci(move)
+            n = (len(line) + 1) // 2 if b.is_checkmate() and len(line) % 2 else 0
+            if 0 < n <= 3 and not verify(start.copy(), line, n):
+                raise ValueError(p['id'])
+            index[p['id']] = [start.fen(), n, save or '']
+    Path('src/data/trainingIndex.json').write_text(json.dumps(index, separators=(',', ':')) + '\n')
+    print('Verified', len(index), 'positions.', sum(bool(v[2]) for v in index.values()), 'additional defenses.')

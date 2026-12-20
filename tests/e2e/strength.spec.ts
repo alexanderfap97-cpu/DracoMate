@@ -4,7 +4,7 @@ test.describe('Dificultad, ritmo y transferencia',()=>{
   test.skip(!['desktop-1440','mobile-390'].includes(info.project.name),'Pruebas intensivas de PC y móvil');
   await page.goto('/');
   await expect(page.getByRole('heading',{name:/Domina el tablero/})).toBeVisible();
-  const skip=page.getByRole('button',{name:'Empezar desde fundamentos'});
+  const skip=page.getByRole('button',{name:'Ir a la academia'});
   if(await skip.isVisible())await skip.click();
  });
  test('un bot piensa antes de responder; volver a rivales cancela un turno',async({page})=>{

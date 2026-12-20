@@ -13,7 +13,7 @@ import {SKILL_LABELS, type SkillKey} from '../../types/index.ts';
 
 interface OnboardingModalProps {
   soundEnabled: boolean;
-  onSkipToFundamentals: () => void;
+  onSkipAssessment: () => void;
   onCompletePlacement: (result: {
     skillScores: Record<SkillKey, {correct: number; total: number}>;
     recommendedUnitId: string;
@@ -25,7 +25,7 @@ type Stage = 'welcome' | 'exam' | 'result';
 
 export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   soundEnabled,
-  onSkipToFundamentals,
+  onSkipAssessment,
   onCompletePlacement,
 }) => {
   const [stage, setStage] = useState<Stage>('welcome');
@@ -87,18 +87,8 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       }
     }
     const pct = answers.length > 0 ? totalOk / answers.length : 0;
-    let recommendedUnitId = 'unit-1';
-    let estimatedEloBand = '250–400';
-    if (pct >= 0.85) {
-      recommendedUnitId = 'unit-6';
-      estimatedEloBand = '750–950';
-    } else if (pct >= 0.65) {
-      recommendedUnitId = 'unit-3';
-      estimatedEloBand = '500–700';
-    } else if (pct >= 0.4) {
-      recommendedUnitId = 'unit-2';
-      estimatedEloBand = '350–500';
-    }
+    const recommendedUnitId=scores.development.correct<3&&scores.development.correct<=scores.tactics.correct?'unit-3':'unit-6';
+    const estimatedEloBand=pct>=0.85?'750–950':pct>=0.65?'500–700':pct>=0.4?'350–500':'250–400';
     return {scores, totalOk, pct, recommendedUnitId, estimatedEloBand};
   }, [answers]);
 
@@ -127,8 +117,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
 
             <div className="p-5 sm:p-7">
               <p className="max-w-2xl text-sm sm:text-base leading-relaxed text-[#E6EBF5]/90">
-                Domina el tablero. Despierta al dragón. Aprende a pensar por ti mismo en cada
-                posición sin anuncios, sin suscripciones y totalmente disponible offline.
+                Ya sabes mover las piezas. Ahora aprende a desarrollarlas con un propósito, detectar amenazas y calcular la respuesta rival. El diagnóstico adapta tu práctica a lo que ya dominas.
               </p>
 
               <div className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -166,15 +155,15 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={onSkipToFundamentals}
+                  onClick={onSkipAssessment}
                   className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl border border-white/15 bg-[#151B27] px-5 text-sm font-medium text-[#E6EBF5] transition hover:border-[#D4AF37]/50"
                 >
                   <BookOpen className="h-4 w-4 text-[#D4AF37]" />
-                  Empezar desde fundamentos
+                  Ir a la academia
                 </button>
               </div>
               <p className="mt-3 text-center text-xs text-[#98A4BA]">
-                No necesitas cuenta. Podrás revisar cualquier unidad libremente cuando quieras.
+                Sin examen empezarás por desarrollo y táctica. Puedes elegir otra unidad cuando quieras.
               </p>
             </div>
           </div>
@@ -193,7 +182,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
               </div>
               <button
                 type="button"
-                onClick={onSkipToFundamentals}
+                onClick={onSkipAssessment}
                 className="text-xs text-[#98A4BA] hover:text-white whitespace-nowrap"
               >
                 Saltar examen
@@ -279,6 +268,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
               equivale automáticamente a ratings externos).
             </p>
 
+            <p className="mt-3 text-sm text-[#D4AF37]">{summary.recommendedUnitId==='unit-3'?'Refuerza el desarrollo. Busca una jugada que active una pieza y cumpla una segunda tarea.':'Practica táctica. Calcula la mejor respuesta del rival antes de mover.'}</p>
             <div className="mt-4 space-y-2.5">
               {(Object.keys(summary.scores) as SkillKey[])
                 .filter((k) => summary.scores[k].total > 0)

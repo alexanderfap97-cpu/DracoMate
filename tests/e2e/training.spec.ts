@@ -17,7 +17,7 @@ async function theme(p: Page, value: string, label: string) {
 }
 test.beforeEach(async ({page}) => {
   await page.goto('/');
-  await btn(page, 'Empezar desde fundamentos').click();
+  await btn(page, 'Ir a la academia').click();
   await btn(page, 'Entrenar').click();
   await expect(board(page)).toBeVisible();
 });
@@ -31,6 +31,7 @@ test('cada salto, filtro, sesión y apertura offline presenta otra posición', a
   }
   await check();
   for (const [name, label] of [
+    ['apertura', 'Apertura'],
     ['mate1', 'Mate en 1'],
     ['mate2', 'Mate en 2'],
     ['mate3', 'Mate en 3'],
@@ -73,7 +74,12 @@ test('mate en tres exige tres decisiones con las respuestas del rival', async ({
   const puzzles = [400, 600, 800, 1000, 1200].flatMap((b) =>
     JSON.parse(readFileSync('public/data/lichess-' + b + '.json', 'utf8')),
   );
-  const p = puzzles.find((x) => x.sourceUrl === url);
+  const extra = [0, 1].flatMap((part) =>
+    JSON.parse(readFileSync('public/data/v2-mate3-' + part + '.json', 'utf8')),
+  );
+  const p = puzzles.find((x) => x.sourceUrl === url) ?? {
+    solutionMovesUci: extra.find((x) => url?.endsWith('/' + x[0]))[2].split(' '),
+  };
   expect(p.solutionMovesUci.length).toBe(5);
   for (const i of [0, 2, 4]) {
     const m = p.solutionMovesUci[i];
@@ -91,6 +97,32 @@ test('mate en tres exige tres decisiones con las respuestas del rival', async ({
   await expect(board(page)).toBeVisible();
 });
 test('cuando se agota el grupo, solo se repite si lo decide el alumno', async ({page}) => {
+  // Resume a nearly finished bank, avoiding hundreds of redundant clicks.
+  const old = [0, 1]
+    .flatMap((part) => JSON.parse(readFileSync('public/data/v2-defensa-' + part + '.json', 'utf8')))
+    .filter((row) => row[3] >= 1200)
+    .slice(3)
+    .map((row) => row[1].split(' ').slice(0, 4).join(' '));
+  await page.evaluate(
+    (keys) =>
+      new Promise<void>((resolve, reject) => {
+        const req = indexedDB.open('dracomate_academy_db');
+        req.onsuccess = () => {
+          const tx = req.result.transaction('meta', 'readwrite');
+          tx.objectStore('meta').put({key: 'seenPositions', value: JSON.stringify(keys)});
+          tx.oncomplete = () => {
+            req.result.close();
+            resolve();
+          };
+          tx.onerror = () => reject(tx.error);
+        };
+        req.onerror = () => reject(req.error);
+      }),
+    old,
+  );
+  await page.reload();
+  await btn(page, 'Entrenar').click();
+  await expect(board(page)).toBeVisible();
   await theme(page, 'defensa', 'Defensa');
   await page.getByLabel('Dificultad de problemas').filter({visible: true}).selectOption('hard');
   const seen = new Set<string>();

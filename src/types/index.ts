@@ -278,6 +278,7 @@ export interface PlacementQuestion {
 }
 
 export interface SkillProgress {
+  diagnostic?: {correct:number;total:number;at:number};
   skill: SkillKey;
   attempts: number;
   correct: number;

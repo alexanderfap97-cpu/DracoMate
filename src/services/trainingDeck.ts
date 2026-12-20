@@ -2,11 +2,14 @@ import {Chess} from 'chess.js';
 import type {AcademyPuzzle, SkillKey, SkillProgress} from '../types/index.ts';
 import {ACADEMY_PUZZLES} from '../data/puzzles.ts';
 import index from '../data/trainingIndex.json';
+import {expandRow, type TrainingPack} from './trainingPacks.ts';
+export {loadTrainingPacks} from './trainingPacks.ts';
 import {puzzleStart} from './puzzleFlow.ts';
-import {choosePracticePuzzles} from './learning.ts';
+import {choosePracticePuzzles, learningFocus} from './learning.ts';
 
 export const TOPICS = [
   ['todos', 'Todos los temas'],
+  ['apertura', 'Apertura'],
   ['mate1', 'Mate en 1'],
   ['mate2', 'Mate en 2'],
   ['mate3', 'Mate en 3'],
@@ -25,12 +28,17 @@ export const positionKey = (fen: string) => fen.split(' ').slice(0, 4).join(' ')
 const metadata: Record<string, (string | number)[]> = index;
 export function skillToFilter(skill: SkillKey): ThemeFilter {
   if (skill === 'checkmate') return 'mate1';
-  if (skill === 'safety' || skill === 'development' || skill === 'threats') return 'defensa';
+  if (skill === 'development') return 'apertura';
+  if (skill === 'safety' || skill === 'threats') return 'defensa';
   return skill === 'endgames' ? 'final' : 'tactica';
 }
 export const topicName = (topic: ThemeFilter) => TOPICS.find(([k]) => k === topic)![1];
 
-export function trainingCatalog(bundled: AcademyPuzzle[], custom: AcademyPuzzle[]) {
+export function trainingCatalog(
+  bundled: AcademyPuzzle[],
+  custom: AcademyPuzzle[],
+  packs: TrainingPack[] = [],
+) {
   const catalog: TrainingPuzzle[] = [];
   const ids = new Set<string>(),
     keys = new Set<string>();
@@ -75,6 +83,13 @@ export function trainingCatalog(bundled: AcademyPuzzle[], custom: AcademyPuzzle[
         0,
         true,
       );
+    }
+  }
+  for (const {group, rows} of packs) {
+    const mate = group.startsWith('mate') ? Number(group.at(-1)) : 0;
+    for (const row of rows) {
+      const p = expandRow(group, row);
+      add(p, p.fen, mate, row[4] === 'rescue');
     }
   }
   for (const p of custom) {
@@ -124,7 +139,7 @@ export function makeDeck(pool: TrainingPuzzle[], previous?: string, random = Mat
       const points =
         4 * Number(prev.topic !== p.topic) +
         2 * Number(prev.title !== p.title) +
-        Number(prev.key.split(' ')[1] !== p.key.split(' ')[1]);
+        Number(prev.key.includes(' w ') !== p.key.includes(' w '));
       if (points > score) {
         score = points;
         best = j;
@@ -158,4 +173,28 @@ export function explainTrainingMate(fen: string) {
     guarded +
     ' No hay escapatoria, captura ni bloqueo legal.'
   );
+}
+
+// Start mixed practice with development and tactics near this learner's level.
+// Interleave both themes, then keep the entire remaining bank available.
+export function mixedDeck(pool: TrainingPuzzle[], stats: SkillProgress[], previous?: string) {
+  const shuffled = makeDeck(pool, previous);
+  const select = (topic: ThemeFilter, skill: SkillKey) =>
+    choosePracticePuzzles(
+      shuffled.filter((p) => p.topic === topic),
+      skill,
+      stats,
+      [],
+      5,
+    ) as TrainingPuzzle[];
+  const openings = select('apertura', 'development'),
+    tactics = select('tactica', 'tactics');
+  const lead: TrainingPuzzle[] = [];
+  const tacticsFirst = learningFocus(stats, []).skill === 'tactics';
+  for (let i = 0; i < 5; i++) {
+    const pair = tacticsFirst ? [tactics[i], openings[i]] : [openings[i], tactics[i]];
+    for (const p of pair) if (p) lead.push(p);
+  }
+  const selected = new Set(lead.map((p) => p.key));
+  return [...lead, ...shuffled.filter((p) => !selected.has(p.key))];
 }
