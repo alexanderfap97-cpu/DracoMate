@@ -37,6 +37,7 @@ import {
 } from '../../types/index.ts';
 
 interface TrainViewProps {
+  routeSession?:{topic:ThemeFilter;level:string;test:boolean;count:number;target:number;back:()=>void;attempt:(key:string,ok:boolean)=>void};
   boardTheme: BoardThemeDefinition;
   showCoordinates: boolean;
   showLegalMoves: boolean;
@@ -62,6 +63,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
   animationsEnabled,
   soundEnabled,
   hapticsEnabled,
+  routeSession,
   initialMode = 'default',
   solvedPuzzleIds,
   reviewQueue,
@@ -73,9 +75,11 @@ export const TrainView: React.FC<TrainViewProps> = ({
   onSolvePuzzle,
   onCompleteReview,
 }) => {
-  const [filter, setFilter] = useState<ThemeFilter>('todos');
+  const routeTopic=routeSession?.topic??'todos';
+  const routeLevel=routeSession&&unseen(matching(catalog,routeTopic,routeSession.level),new Set(seenPositions),solvedPuzzleIds).length>=routeSession.target?routeSession.level:'all';
+  const [filter, setFilter] = useState<ThemeFilter>(routeTopic);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-  const [difficulty, setDifficulty] = useState('all');
+  const [difficulty, setDifficulty] = useState(routeLevel);
   const [puzzleIdx, setPuzzleIdx] = useState(0);
   const [mode, setMode] = useState<'puzzles' | 'reviews'>(initialMode === 'reviews' ? 'reviews' : 'puzzles');
   const [reviewIdx, setReviewIdx] = useState(0);
@@ -109,6 +113,11 @@ export const TrainView: React.FC<TrainViewProps> = ({
   const [deck, setDeck] = useState<TrainingPuzzle[]>(() => {
     if (initialMode === 'reviews') return [];
     const fresh = unseen(catalog, seen, solvedPuzzleIds);
+    if(routeSession){
+      const themed=matching(fresh,routeTopic,'all');
+      const selected=matching(themed,routeTopic,routeLevel);
+      return makeDeck(selected.length>=routeSession.target?selected:themed);
+    }
     if (initialMode === 'adaptive')
       return practiceDeck(fresh, learningFocus(skillStats, reviewQueue).skill, skillStats);
     // A single introductory mate on a new profile, followed by a shuffled queue.
@@ -304,6 +313,8 @@ export const TrainView: React.FC<TrainViewProps> = ({
       triggerHaptic(ok ? 20 : [30, 30], hapticsEnabled);
       if (!ok) setHadError(true);
       if (ok && adaptive && !showHint && !hadError) setAdaptiveCorrect((c) => c + 1);
+      if(routeSession?.test && (routeTopic==='todos'||routeTopic===currentPuzzle.topic))
+        routeSession.attempt(currentPuzzle.key,ok&&!showHint&&!hadError);
       onSolvePuzzle(currentPuzzle, ok, showHint || hadError);
     } catch {
       setFeedback({ok: false, text: 'Este problema tiene una continuación inválida. Pasa al siguiente.'});
@@ -367,6 +378,10 @@ export const TrainView: React.FC<TrainViewProps> = ({
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-[1320px] space-y-2.5 overflow-x-clip px-3 py-2.5 sm:space-y-4 sm:px-6 lg:py-6">
+      {routeSession&&<button onClick={routeSession.back} className="w-full rounded-xl bg-[#d5baff] p-3 text-sm font-semibold text-[#211336]">
+        ← Volver a la ruta · {routeSession.test?routeSession.count>=routeSession.target?'Ver resultado':topicName(routeTopic)+' · '+routeSession.count+'/'+routeSession.target:'Calentamiento'}
+      </button>}
+      {!routeSession&&<>
       {/* Compact Header + Mode Switcher */}
       <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div className="sr-only sm:not-sr-only">
@@ -517,6 +532,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
         </>
       )}
 
+      </>}
       {adaptiveDone ? (
         <div className="rounded-2xl border border-[#35C98A]/30 bg-[#1B2332] p-6">
           <h2 className="text-xl font-semibold">Sesión terminada</h2>
@@ -531,6 +547,8 @@ export const TrainView: React.FC<TrainViewProps> = ({
             Volver a problemas
           </button>
         </div>
+      ) : routeSession && !currentPuzzle ? (
+        <button className="p-4" onClick={()=>draw(routeTopic,'all','repeat')}>No quedan posiciones nuevas de este tema. Repasar las anteriores</button>
       ) : mode === 'puzzles' && !currentPuzzle ? (
         <div className="rounded-2xl border border-white/10 bg-[#1B2332] p-5 text-center">
           <h2 className="text-lg font-semibold">
@@ -786,7 +804,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
                 </button>
               )}
 
-              {!feedback && !replyPending && mode === 'puzzles' && !adaptive && (
+              {!feedback && !replyPending && mode === 'puzzles' && !adaptive && !(routeSession?.test && routeSession.target===10) && (
                 <button
                   type="button"
                   onClick={handleNext}
@@ -795,7 +813,8 @@ export const TrainView: React.FC<TrainViewProps> = ({
                   Otro ejercicio <ArrowRight size={16} />
                 </button>
               )}
-              {feedback && (
+              {feedback && routeSession?.test && routeSession.count>=routeSession.target ?
+                <button className="min-h-11 flex-1 rounded-xl bg-[#d5baff] text-[#211336]" onClick={routeSession.back}>Ver resultado</button> : feedback && (
                 <button
                   type="button"
                   onClick={handleNext}
@@ -806,7 +825,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
                 </button>
               )}
             </div>
-            {weakestSkill && !replyPending && mode === 'puzzles' && !adaptive && (
+            {!routeSession && weakestSkill && !replyPending && mode === 'puzzles' && !adaptive && (
               <button
                 onClick={() => {
                   reinforce(weakestSkill.skill);

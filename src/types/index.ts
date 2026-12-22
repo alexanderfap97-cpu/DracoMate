@@ -439,6 +439,7 @@ export interface UserSettings {
 }
 
 export interface UserProfileRecord {
+  route28?:import("../services/route28.ts").Route;
   id: 'local';
   onboardingCompleted: boolean;
   placementCompleted: boolean;

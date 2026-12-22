@@ -1,3 +1,6 @@
+import {Route28} from './features/academy/Route28.tsx';
+import {record,goal} from './services/route28.ts';
+import type {ThemeFilter} from './services/trainingDeck.ts';
 import React, {Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   BarChart3,
@@ -111,6 +114,8 @@ export default function App() {
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [autoReviewId,setAutoReviewId]=useState<string|null>(null);
   const [selectedAnalyzeGameId, setSelectedAnalyzeGameId] = useState<string | null>(null);
+  const [session,setSession]=useState<{topic:ThemeFilter;level:string;test:boolean}|null>(null);
+  useEffect(()=>{if(activeTab!=='entrenar')setSession(null)},[activeTab]);
   const [trainingFocus,setTrainingFocus]=useState<'default'|'adaptive'|'reviews'>('default');
 
   const [customPuzzles,setCustomPuzzles]=useState<AcademyPuzzle[]>([]);
@@ -129,6 +134,7 @@ export default function App() {
 
   useEffect(() => {
     rightPaneRef.current?.scrollTo({top: 0});
+    window.scrollTo({top:0});
   }, [activeTab, currentLesson]);
 
   // Workbox precaches the files. Parse them only when the bank is needed.
@@ -743,6 +749,15 @@ export default function App() {
                 onComplete={handleCompleteLesson}
               /></Suspense>
             ) : activeTab === 'aprender' ? (
+              <>
+              <Route28 route={profile.route28} stats={skillStats} placed={profile.placementCompleted} due={dueReviewsCount}
+                save={route28=>saveProfilePatch(prev=>({...prev,route28}))}
+                placement={()=>setShowOnboarding(true)}
+                lesson={id=>{const lesson=PUBLISHED_LESSONS.find(l=>l.id===id);if(lesson)setCurrentLesson({lesson,resumeIndex:activeLessonRecord?.lessonId===id?activeLessonRecord.exerciseIndex:0})}}
+                train={(topic,level,test)=>{setSession({topic,level,test});setTrainingFocus('default');setActiveTab('entrenar')}}
+                reviews={()=>{setTrainingFocus('reviews');setActiveTab('entrenar')}}
+                play={()=>setActiveTab('jugar')}
+                analyze={()=>{setSelectedAnalyzeGameId(games[0]?.id??null);setAutoReviewId(null);setActiveTab('analizar')}}/>
               <AcademyView
                 profile={profile}
                 lessonProgressMap={lessonProgressMap}
@@ -754,6 +769,7 @@ export default function App() {
                 }
                 onOpenPlacement={() => setShowOnboarding(true)}
               />
+              </>
             ) : activeTab === 'jugar' ? (
               <Suspense fallback={<ViewLoadingFallback />}>
                 <PlayView
@@ -789,6 +805,8 @@ export default function App() {
                   soundEnabled={profile.settings.soundEnabled}
                   hapticsEnabled={profile.settings.hapticsEnabled}
                   initialMode={trainingFocus}
+                  routeSession={session&&profile.route28?{...session,count:profile.route28.attempts.length,target:goal(profile.route28.history.length),back:()=>setActiveTab('aprender'),
+                  attempt:(key,ok)=>{void saveProfilePatch(prev=>prev.route28?{...prev,route28:record(prev.route28,key,ok)}:prev).catch(()=>setStorageError(true))}}:undefined}
                   solvedPuzzleIds={solvedPuzzleIds}
                   reviewQueue={reviewQueue}
                   skillStats={skillStats}
