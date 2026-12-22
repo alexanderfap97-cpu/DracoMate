@@ -42,6 +42,7 @@ export function getDragonRank(xp: number): {
 }
 
 export const BOARD_THEMES: BoardThemeDefinition[] = [
+  {id:'lavanda',name:'Luna de lavanda',description:'Marfil lila y violeta profundo.',costCrystals:0,lightSquare:'#EEE4FC',darkSquare:'#8166A4',coordLight:'#48335E',coordDark:'#FFFFFF',lastMoveOverlay:'rgba(255,206,80,.50)'},
   {
     id: 'obsidiana',
     name: 'Obsidiana Real',

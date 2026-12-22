@@ -17,11 +17,11 @@ export const SWUpdateBanner: React.FC<SWUpdateBannerProps> = ({busy = false}) =>
     <div
       role="status"
       aria-live="polite"
-      className="mx-3 mt-3 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D4AF37]/35 bg-[#1B2332] px-3.5 py-2.5 text-xs text-[#E6EBF5] sm:mx-auto sm:w-full sm:max-w-lg"
+      className="mx-3 mt-3 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D4B4FF]/35 bg-[#261F38] px-3.5 py-2.5 text-xs text-[#F6F1FF] sm:mx-auto sm:w-full sm:max-w-lg"
     >
       <div className="flex min-w-0 flex-1 items-center gap-2">
         {needRefresh ? (
-          <RefreshCw className="h-4 w-4 shrink-0 text-[#D4AF37]" />
+          <RefreshCw className="h-4 w-4 shrink-0 text-[#D4B4FF]" />
         ) : (
           <CheckCircle2 className="h-4 w-4 shrink-0 text-[#35C98A]" />
         )}
@@ -39,7 +39,7 @@ export const SWUpdateBanner: React.FC<SWUpdateBannerProps> = ({busy = false}) =>
             type="button"
             onClick={applyUpdate}
             disabled={busy}
-            className="min-h-[36px] whitespace-nowrap rounded-lg bg-[#D4AF37] px-3 text-[11px] font-semibold text-[#10141D] hover:bg-[#E8C95F] disabled:opacity-50"
+            className="min-h-[36px] whitespace-nowrap rounded-lg bg-[#D4B4FF] px-3 text-[11px] font-semibold text-[#120F1D] hover:bg-[#E7D1FF] disabled:opacity-50"
           >
             Actualizar
           </button>
@@ -48,7 +48,7 @@ export const SWUpdateBanner: React.FC<SWUpdateBannerProps> = ({busy = false}) =>
           type="button"
           onClick={dismiss}
           aria-label="Cerrar aviso"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#98A4BA] hover:bg-white/10 hover:text-white"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#B8ADCA] hover:bg-white/10 hover:text-white"
         >
           <X className="h-4 w-4" />
         </button>

@@ -7,24 +7,24 @@
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 
-  --color-obsidian: #10141D;
-  --color-obsidian-soft: #151B27;
-  --color-surface: #1B2332;
-  --color-surface-elevated: #222C3E;
-  --color-gold: #D4AF37;
-  --color-gold-bright: #E8C95F;
-  --color-violet: #7853BA;
+  --color-obsidian: #120F1D;
+  --color-obsidian-soft: #1C172C;
+  --color-surface: #261F38;
+  --color-surface-elevated: #342A4B;
+  --color-gold: #D4B4FF;
+  --color-gold-bright: #E7D1FF;
+  --color-violet: #9771D3;
   --color-emerald: #35C98A;
   --color-crimson: #EF4444;
-  --color-ink: #E6EBF5;
-  --color-ink-muted: #98A4BA;
+  --color-ink: #F6F1FF;
+  --color-ink-muted: #B8ADCA;
 }
 
 @layer base {
   html,
   body {
-    background-color: #10141D;
-    color: #E6EBF5;
+    background-color: #120F1D;
+    color: #F6F1FF;
     font-family: var(--font-sans);
     overflow-x: clip;
     letter-spacing: 0.005em;
@@ -37,7 +37,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid #D4AF37;
+    outline: 2px solid #D4B4FF;
     outline-offset: 2px;
   }
 }
@@ -232,4 +232,30 @@
 }
 @media (max-width:767px) and (max-height:700px) {
   #analysis-board-panel {scroll-margin-top: .5rem;}
+}
+
+/* Mobile navigation and shared academy surfaces */
+body,[data-active-tab]{background:#120f1d}
+[data-active-tab] main{background:radial-gradient(ellipse 85% 430px at 55% -12%,#422b5f80,transparent)}
+.mobile-app-header{background:#181324ee;box-shadow:0 4px 24px #0d081526}
+nav[aria-label="Navegación móvil"]{background:#1e172df5;box-shadow:0 -8px 32px #0e091a40;border-radius:22px 22px 0 0;padding-top:3px}
+nav[aria-label="Navegación móvil"] button>span:last-child{font-size:11px}
+nav[aria-label="Navegación móvil"] button[aria-current] span:nth-child(2){background:#bd94ff27;border-radius:18px;padding:5px 15px;margin:-5px 0 0}
+nav[aria-label="Navegación móvil"] button[aria-current]>span:first-child{display:none}
+nav[aria-label="Navegación móvil"] button[aria-current]{color:#e5ccff;gap:6px}
+nav[aria-label="Navegación principal"] button[aria-current]{background:linear-gradient(105deg,#604187,#38274b);color:#fff;border-color:#ac82e784}
+main h1{letter-spacing:-.02em}
+main :is(button,select):enabled{cursor:pointer}
+main :is(button,summary,a):focus-visible,nav button:focus-visible{outline:3px solid #efceff;outline-offset:2px}
+main [aria-label="Tablero de ajedrez"]{box-shadow:0 12px 30px #08031050}
+@media(prefers-reduced-motion:no-preference){
+ main button:enabled:active,nav button:active{transform:scale(.98);transition:transform .12s ease}
+ main>div,.route28 .r-coach{animation:academy-in .24s ease-out}
+ @keyframes academy-in{from{opacity:.45;translate:0 4px}to{opacity:1;translate:0}}
+}
+@media(max-width:767px){
+ main :is(input,textarea,select){font-size:16px}
+ main :is(h1,h2){line-height:1.2}
+ main [role="status"]{line-height:1.45}
+ nav[aria-label="Navegación móvil"] button{min-height:56px}
 }

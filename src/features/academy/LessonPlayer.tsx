@@ -315,17 +315,17 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
         <button
           type="button"
           onClick={onExit}
-          className="inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/10 bg-[#1B2332] px-2.5 text-xs font-medium text-[#E6EBF5] hover:border-[#D4AF37]/40 sm:min-h-[40px] sm:px-3"
+          className="inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/10 bg-[#261F38] px-2.5 text-xs font-medium text-[#F6F1FF] hover:border-[#D4B4FF]/40 sm:min-h-[40px] sm:px-3"
         >
           <ArrowLeft className="h-4 w-4 shrink-0" />
           <span>Salir</span>
         </button>
 
         <div className="min-w-0 flex-1 text-center">
-          <div className="truncate text-xs text-[#D4AF37]">
+          <div className="truncate text-xs text-[#D4B4FF]">
             {localizeNotationTextEs(lesson.title)}
           </div>
-          <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[#1B2332] sm:mt-1.5">
+          <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[#261F38] sm:mt-1.5">
             <div
               className="h-full rounded-full bg-[#35C98A] transition-all duration-300"
               style={{
@@ -338,7 +338,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
           </div>
         </div>
 
-        <span className="shrink-0 font-mono text-xs tabular-nums text-[#98A4BA]">
+        <span className="shrink-0 font-mono text-xs tabular-nums text-[#B8ADCA]">
           {machineState === 'SUMMARY'
             ? `${lesson.exercises.length}/${lesson.exercises.length}`
             : `${exerciseIndex + 1}/${lesson.exercises.length}`}
@@ -347,14 +347,14 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
 
       {/* INTRO */}
       {machineState === 'INTRO' && (
-        <div className="mx-auto max-w-2xl rounded-2xl border border-[#D4AF37]/25 bg-[#1B2332] p-5 sm:p-7">
-          <p className="text-xs font-medium text-[#D4AF37]">
+        <div className="mx-auto max-w-2xl rounded-2xl border border-[#D4B4FF]/25 bg-[#261F38] p-5 sm:p-7">
+          <p className="text-xs font-medium text-[#D4B4FF]">
             Lección interactiva · {lesson.exercises.length} posiciones verificadas
           </p>
-          <h2 className="mt-1 text-2xl font-bold text-[#E6EBF5]">
+          <h2 className="mt-1 text-2xl font-bold text-[#F6F1FF]">
             {localizeNotationTextEs(lesson.title)}
           </h2>
-          <p className="mt-2 text-sm text-[#98A4BA]">
+          <p className="mt-2 text-sm text-[#B8ADCA]">
             {localizeNotationTextEs(lesson.subtitle)}
           </p>
 
@@ -367,8 +367,8 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
           </div>
 
           <div className="mt-5">
-            <h3 className="text-xs font-semibold text-[#98A4BA]">Objetivos de esta etapa</h3>
-            <ul className="mt-2 space-y-1.5 text-sm text-[#E6EBF5]/90">
+            <h3 className="text-xs font-semibold text-[#B8ADCA]">Objetivos de esta etapa</h3>
+            <ul className="mt-2 space-y-1.5 text-sm text-[#F6F1FF]/90">
               {lesson.objectives.map((obj) => (
                 <li key={obj} className="flex items-start gap-2">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#35C98A]" />
@@ -378,12 +378,12 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             </ul>
           </div>
 
-          <button type="button" onClick={()=>{setDemo(v=>!v);setDemoStep(0);setCurrentHadError(true);}} className="mt-4 min-h-[44px] w-full rounded-xl border border-[#D4AF37]/30 text-sm text-[#D4AF37]">{demo?'Ocultar ejemplo':'Ver un ejemplo resuelto (opcional)'}</button>
-          {demo&&<div className="mt-3 space-y-2"><ChessBoard fen={demoPosition?.fen??exercise.fen} orientation={exercise.orientation} allowedColor={exercise.orientation} interactive={false} lastMove={demoPosition?{from:demoPosition.from,to:demoPosition.to}:null} arrows={!demoStep&&exercise.hintArrow?[exercise.hintArrow]:[]} highlights={!demoStep?exercise.targetSquares?.map(square=>({square,color:'emerald' as const}))??(exercise.hintPieceSquare?[{square:exercise.hintPieceSquare,color:'emerald'}]:[]):[]} theme={boardTheme} showCoordinates={showCoordinates} showLegalMoves={false} animationsEnabled={animationsEnabled}/>{demoLine.length>0&&<div className="flex items-center justify-between gap-2"><button type="button" disabled={demoStep===0} onClick={()=>setDemoStep(i=>i-1)} className="min-h-[44px] rounded-lg border border-white/15 px-3 text-sm disabled:opacity-40">Anterior</button><span className="text-xs text-[#D4AF37]">{demoStep}/{demoLine.length} {demoPosition?.san}</span><button type="button" disabled={demoStep===demoLine.length} onClick={()=>setDemoStep(i=>i+1)} className="min-h-[44px] rounded-lg bg-[#D4AF37] px-3 text-sm text-[#10141D] disabled:opacity-40">Siguiente jugada</button></div>}<p className="text-sm text-[#E6EBF5]">{localizeNotationTextEs(exercise.successExplanation)}</p><p className="text-xs text-[#98A4BA]">Este ejemplo guiado no contará como un acierto independiente.</p></div>}
+          <button type="button" onClick={()=>{setDemo(v=>!v);setDemoStep(0);setCurrentHadError(true);}} className="mt-4 min-h-[44px] w-full rounded-xl border border-[#D4B4FF]/30 text-sm text-[#D4B4FF]">{demo?'Ocultar ejemplo':'Ver un ejemplo resuelto (opcional)'}</button>
+          {demo&&<div className="mt-3 space-y-2"><ChessBoard fen={demoPosition?.fen??exercise.fen} orientation={exercise.orientation} allowedColor={exercise.orientation} interactive={false} lastMove={demoPosition?{from:demoPosition.from,to:demoPosition.to}:null} arrows={!demoStep&&exercise.hintArrow?[exercise.hintArrow]:[]} highlights={!demoStep?exercise.targetSquares?.map(square=>({square,color:'emerald' as const}))??(exercise.hintPieceSquare?[{square:exercise.hintPieceSquare,color:'emerald'}]:[]):[]} theme={boardTheme} showCoordinates={showCoordinates} showLegalMoves={false} animationsEnabled={animationsEnabled}/>{demoLine.length>0&&<div className="flex items-center justify-between gap-2"><button type="button" disabled={demoStep===0} onClick={()=>setDemoStep(i=>i-1)} className="min-h-[44px] rounded-lg border border-white/15 px-3 text-sm disabled:opacity-40">Anterior</button><span className="text-xs text-[#D4B4FF]">{demoStep}/{demoLine.length} {demoPosition?.san}</span><button type="button" disabled={demoStep===demoLine.length} onClick={()=>setDemoStep(i=>i+1)} className="min-h-[44px] rounded-lg bg-[#D4B4FF] px-3 text-sm text-[#120F1D] disabled:opacity-40">Siguiente jugada</button></div>}<p className="text-sm text-[#F6F1FF]">{localizeNotationTextEs(exercise.successExplanation)}</p><p className="text-xs text-[#B8ADCA]">Este ejemplo guiado no contará como un acierto independiente.</p></div>}
           <button
             type="button"
             onClick={() => setMachineState('AWAITING_INPUT')}
-            className="mt-6 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#D4AF37] px-5 text-sm font-semibold text-[#10141D] hover:bg-[#E8C95F]"
+            className="mt-6 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#D4B4FF] px-5 text-sm font-semibold text-[#120F1D] hover:bg-[#E7D1FF]"
           >
             Comenzar práctica en el tablero
             <ArrowRight className="h-4 w-4" />
@@ -395,8 +395,8 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
       {isPracticeActive && (
         <div className="chess-workbench flex-1">
           {/* The learner reads the challenge before touching the board on small screens. */}
-          {<div className="rounded-xl border border-[#D4AF37]/20 bg-[#1B2332] p-3 text-sm leading-relaxed text-[#E6EBF5] md:hidden">
-            <div className="mb-1 text-xs font-semibold text-[#D4AF37]">{localizeNotationTextEs(exercise.title)}</div>
+          {<div className="rounded-xl border border-[#D4B4FF]/20 bg-[#261F38] p-3 text-sm leading-relaxed text-[#F6F1FF] md:hidden">
+            <div className="mb-1 text-xs font-semibold text-[#D4B4FF]">{localizeNotationTextEs(exercise.title)}</div>
             {sequenceIndex>0?'Completa el jaque mate.':localizeNotationTextEs(exercise.prompt)}
           </div>}
           {/* Always-visible board */}
@@ -429,19 +429,19 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             {/* Scrollable guidance area only if content exceeds remaining viewport height */}
             <div className="min-w-0 flex-1 space-y-3 md:space-y-3.5">
               <div className={machineState === 'AWAITING_INPUT' ? 'hidden md:block' : 'flex items-baseline justify-between gap-2 md:block'}>
-                <div className="hidden text-xs text-[#D4AF37] md:block">
+                <div className="hidden text-xs text-[#D4B4FF] md:block">
                   {localizeNotationTextEs(exercise.stageLabel)} · Posición {exerciseIndex + 1} de{' '}
                   {lesson.exercises.length}
                 </div>
-                <h3 className="break-words text-sm font-semibold text-[#E6EBF5] md:mt-0.5 md:text-lg">
+                <h3 className="break-words text-sm font-semibold text-[#F6F1FF] md:mt-0.5 md:text-lg">
                   {localizeNotationTextEs(exercise.title)}
                 </h3>
-                <span className="shrink-0 text-[11px] text-[#D4AF37] md:hidden">
+                <span className="shrink-0 text-[11px] text-[#D4B4FF] md:hidden">
                   {localizeNotationTextEs(exercise.stageLabel)}
                 </span>
               </div>
 
-              {revealed&&machineState==='AWAITING_INPUT'&&<p className="text-xs text-[#98A4BA]">Ejemplo señalizado: cuenta como práctica asistida.</p>}
+              {revealed&&machineState==='AWAITING_INPUT'&&<p className="text-xs text-[#B8ADCA]">Ejemplo señalizado: cuenta como práctica asistida.</p>}
               {/* Compact MentorCard on phones, full card on tablet/desktop */}
               <div className={machineState === 'AWAITING_INPUT' && hintLevel===0 && sequenceIndex===0 ? 'hidden' : 'md:hidden'}>
                 <MentorCard
@@ -469,7 +469,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                 />
               </div>
 
-              {(machineState==='FEEDBACK_CORRECT'||machineState==='FEEDBACK_ERROR')&&playedContext&&facts.length>0&&<div className="rounded-xl border border-[#7853BA]/40 bg-[#151B27] p-3"><button type="button" aria-expanded={showReason} onClick={()=>setShowReason(v=>!v)} className="flex min-h-[40px] w-full items-center justify-between gap-2 text-left text-sm font-semibold text-[#D6CDF5]">¿Qué cambió con tu jugada?<span>{showReason?'−':'+'}</span></button>{showReason&&<><ul className="space-y-1.5 text-sm text-[#E6EBF5]/90">{facts.map(f=><li key={f}>{f}</li>)}</ul><p className="mt-2 text-xs text-[#98A4BA]">Estas observaciones son comprobables; la valoración completa también requiere calcular las respuestas.</p></>}</div>}
+              {(machineState==='FEEDBACK_CORRECT'||machineState==='FEEDBACK_ERROR')&&playedContext&&facts.length>0&&<div className="rounded-xl border border-[#9771D3]/40 bg-[#1C172C] p-3"><button type="button" aria-expanded={showReason} onClick={()=>setShowReason(v=>!v)} className="flex min-h-[40px] w-full items-center justify-between gap-2 text-left text-sm font-semibold text-[#D6CDF5]">¿Qué cambió con tu jugada?<span>{showReason?'−':'+'}</span></button>{showReason&&<><ul className="space-y-1.5 text-sm text-[#F6F1FF]/90">{facts.map(f=><li key={f}>{f}</li>)}</ul><p className="mt-2 text-xs text-[#B8ADCA]">Estas observaciones son comprobables; la valoración completa también requiere calcular las respuestas.</p></>}</div>}
               {/* Choice buttons */}
               {(exercise.type === 'compare_moves' || exercise.type === 'choose_plan') &&
                 exercise.choices &&
@@ -480,12 +480,12 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                         key={ch.id}
                         type="button"
                         onClick={() => handleChoice(ch.id)}
-                        className="min-h-[48px] w-full rounded-xl border border-white/15 bg-[#1B2332] px-3 py-3 text-left transition hover:border-[#D4AF37] md:p-3.5"
+                        className="min-h-[48px] w-full rounded-xl border border-white/15 bg-[#261F38] px-3 py-3 text-left transition hover:border-[#D4B4FF] md:p-3.5"
                       >
-                        <div className="text-xs font-semibold text-[#E6EBF5] md:text-sm">
+                        <div className="text-xs font-semibold text-[#F6F1FF] md:text-sm">
                           {localizeNotationTextEs(ch.label)}
                         </div>
-                        <div className="mt-0.5 text-[11px] leading-snug text-[#98A4BA] md:text-xs">
+                        <div className="mt-0.5 text-[11px] leading-snug text-[#B8ADCA] md:text-xs">
                           {localizeNotationTextEs(ch.description)}
                         </div>
                       </button>
@@ -495,13 +495,13 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             </div>
 
             {/* Pinned thumb-zone controls (always visible without scrolling!) */}
-            <div className="lesson-actions shrink-0 space-y-2 rounded-xl border border-white/8 bg-[#151B27] p-2 md:p-3">
+            <div className="lesson-actions shrink-0 space-y-2 rounded-xl border border-white/8 bg-[#1C172C] p-2 md:p-3">
               {exercise.type === 'select_squares' && machineState === 'AWAITING_INPUT' && (
                 <button
                   type="button"
                   disabled={selectedSquares.length === 0}
                   onClick={handleVerifySelection}
-                  className="min-h-[44px] w-full break-words rounded-xl bg-[#35C98A] px-4 py-2 text-xs font-semibold leading-snug text-[#10141D] transition hover:brightness-105 disabled:opacity-40 sm:text-sm"
+                  className="min-h-[44px] w-full break-words rounded-xl bg-[#35C98A] px-4 py-2 text-xs font-semibold leading-snug text-[#120F1D] transition hover:brightness-105 disabled:opacity-40 sm:text-sm"
                 >
                   Comprobar ({selectedSquares.map((s) => s.toUpperCase()).join(', ') || 'ninguna'})
                 </button>
@@ -513,9 +513,9 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                     type="button"
                     onClick={handleNextHint}
                     disabled={currentHint >= 5}
-                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-[#7853BA]/50 bg-[#7853BA]/15 px-4 text-sm font-medium text-[#E6EBF5] transition hover:bg-[#7853BA]/25 disabled:opacity-40"
+                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-[#9771D3]/50 bg-[#9771D3]/15 px-4 text-sm font-medium text-[#F6F1FF] transition hover:bg-[#9771D3]/25 disabled:opacity-40"
                   >
-                    <Lightbulb className="h-4 w-4 shrink-0 text-[#D4AF37]" />
+                    <Lightbulb className="h-4 w-4 shrink-0 text-[#D4B4FF]" />
                     <span>
                       {currentHint === 0
                         ? 'Pedir pista (1/5)'
@@ -531,7 +531,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                     <button
                       type="button"
                       onClick={handleRetryPosition}
-                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#D4AF37] px-3 text-sm font-semibold text-[#10141D] hover:bg-[#E8C95F]"
+                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#D4B4FF] px-3 text-sm font-semibold text-[#120F1D] hover:bg-[#E7D1FF]"
                     >
                       <RotateCcw className="h-4 w-4 shrink-0" />
                       <span>Reintentar</span>
@@ -539,7 +539,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                     <button
                       type="button"
                       onClick={handleAdvance}
-                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-[#1B2332] px-3 text-sm font-medium text-[#E6EBF5] hover:border-white/30"
+                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-[#261F38] px-3 text-sm font-medium text-[#F6F1FF] hover:border-white/30"
                     >
                       <span>Continuar</span>
                       <ArrowRight className="h-4 w-4 shrink-0" />
@@ -551,7 +551,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                   <button
                     type="button"
                     onClick={handleAdvance}
-                    className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#35C98A] px-5 text-sm font-semibold text-[#10141D] hover:brightness-105"
+                    className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#35C98A] px-5 text-sm font-semibold text-[#120F1D] hover:brightness-105"
                   >
                     <span>
                       {exerciseIndex + 1 >= lesson.exercises.length
@@ -569,44 +569,44 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
 
       {/* SUMMARY */}
       {machineState === 'SUMMARY' && (
-        <div className="mx-auto max-w-xl rounded-2xl border border-[#35C98A]/35 bg-[#1B2332] p-6">
+        <div className="mx-auto max-w-xl rounded-2xl border border-[#35C98A]/35 bg-[#261F38] p-6">
           <div className="flex items-center gap-3">
             <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#35C98A]/15 text-[#35C98A]">
               <Award className="h-6 w-6" />
             </div>
             <div>
               <div className="text-xs text-[#35C98A]">{passed?'Lección completada':'Práctica realizada · sigue reforzando'}</div>
-              <h2 className="text-xl font-bold text-[#E6EBF5]">
+              <h2 className="text-xl font-bold text-[#F6F1FF]">
                 {localizeNotationTextEs(lesson.title)}
               </h2>
             </div>
           </div>
 
           <div className="mt-5 grid min-w-0 grid-cols-3 gap-2 text-center sm:gap-3">
-            <div className="min-w-0 overflow-hidden rounded-xl bg-[#151B27] p-2.5 sm:p-3">
-              <div className="font-mono text-base font-bold tabular-nums text-[#D4AF37] sm:text-lg">
+            <div className="min-w-0 overflow-hidden rounded-xl bg-[#1C172C] p-2.5 sm:p-3">
+              <div className="font-mono text-base font-bold tabular-nums text-[#D4B4FF] sm:text-lg">
                 +{passed&&!previouslyCompleted?lesson.xpReward:0}
               </div>
-              <div className="text-[11px] text-[#98A4BA] sm:text-xs">XP</div>
+              <div className="text-[11px] text-[#B8ADCA] sm:text-xs">XP</div>
             </div>
-            <div className="min-w-0 overflow-hidden rounded-xl bg-[#151B27] p-2.5 sm:p-3">
+            <div className="min-w-0 overflow-hidden rounded-xl bg-[#1C172C] p-2.5 sm:p-3">
               <div className="font-mono text-base font-bold tabular-nums text-[#35C98A] sm:text-lg">
                 {accuracyDisplay}%
               </div>
-              <div className="text-[11px] text-[#98A4BA] sm:text-xs">Sin ayuda</div>
+              <div className="text-[11px] text-[#B8ADCA] sm:text-xs">Sin ayuda</div>
             </div>
-            <div className="min-w-0 overflow-hidden rounded-xl bg-[#151B27] p-2.5 sm:p-3">
-              <div className="font-mono text-base font-bold tabular-nums text-[#B497EE] sm:text-lg">
+            <div className="min-w-0 overflow-hidden rounded-xl bg-[#1C172C] p-2.5 sm:p-3">
+              <div className="font-mono text-base font-bold tabular-nums text-[#CCADFF] sm:text-lg">
                 +{passed&&!previouslyCompleted?lesson.crystalReward:0}
               </div>
-              <div className="text-[11px] text-[#98A4BA] sm:text-xs">Cristales</div>
+              <div className="text-[11px] text-[#B8ADCA] sm:text-xs">Cristales</div>
             </div>
           </div>
 
-          <p className="mt-4 text-sm text-[#98A4BA]">{correctCount}/{lesson.exercises.length} resueltos · {independentCount} sin ayuda. Los errores y aciertos con pistas quedan en Repasos.</p>
+          <p className="mt-4 text-sm text-[#B8ADCA]">{correctCount}/{lesson.exercises.length} resueltos · {independentCount} sin ayuda. Los errores y aciertos con pistas quedan en Repasos.</p>
           <div className="mt-5">
-            <h3 className="text-xs font-semibold text-[#D4AF37]">Lo que debes recordar</h3>
-            <ul className="mt-2 space-y-1.5 text-sm text-[#E6EBF5]/90">
+            <h3 className="text-xs font-semibold text-[#D4B4FF]">Lo que debes recordar</h3>
+            <ul className="mt-2 space-y-1.5 text-sm text-[#F6F1FF]/90">
               {lesson.summaryTakeaways.map((t) => (
                 <li key={t} className="flex items-start gap-2">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#35C98A]" />
@@ -619,7 +619,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
           <button
             type="button"
             onClick={onExit}
-            className="mt-6 min-h-[48px] w-full rounded-xl bg-[#D4AF37] px-5 text-sm font-semibold text-[#10141D] hover:bg-[#E8C95F]"
+            className="mt-6 min-h-[48px] w-full rounded-xl bg-[#D4B4FF] px-5 text-sm font-semibold text-[#120F1D] hover:bg-[#E7D1FF]"
           >
             Volver al camino de aprendizaje
           </button>

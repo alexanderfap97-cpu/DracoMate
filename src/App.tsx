@@ -46,8 +46,8 @@ function ViewLoadingFallback() {
   return (
     <div className="mx-auto flex min-h-[45dvh] max-w-5xl items-center justify-center px-4 py-12">
       <div className="flex flex-col items-center gap-3">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#D4AF37]/25 border-t-[#D4AF37]" />
-        <p className="text-xs text-[#98A4BA]">Cargando módulo…</p>
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#D4B4FF]/25 border-t-[#D4B4FF]" />
+        <p className="text-xs text-[#B8ADCA]">Cargando módulo…</p>
       </div>
     </div>
   );
@@ -508,14 +508,14 @@ export default function App() {
 
   if (!ready || !profile) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#10141D] text-[#E6EBF5]">
+      <div className="flex min-h-screen items-center justify-center bg-[#120F1D] text-[#F6F1FF]">
         <div className="flex flex-col items-center gap-3">
           <img
             src="/art/dragon_crest_icon_1797614810917.webp"
             alt="DracoMate"
             className="h-14 w-14 rounded-xl"
           />
-          {storageError?<><p className="text-sm text-[#98A4BA]">No se pudo abrir el almacenamiento local. Comprueba que el navegador permite guardar datos.</p><button className="rounded-lg bg-[#D4AF37] p-3 text-black" onClick={()=>{setStorageError(false);loadAllFromDb().catch(()=>setStorageError(true));}}>Reintentar</button></>:<p className="text-sm text-[#98A4BA]">Cargando la Academia del Dragón…</p>}
+          {storageError?<><p className="text-sm text-[#B8ADCA]">No se pudo abrir el almacenamiento local. Comprueba que el navegador permite guardar datos.</p><button className="rounded-lg bg-[#D4B4FF] p-3 text-black" onClick={()=>{setStorageError(false);loadAllFromDb().catch(()=>setStorageError(true));}}>Reintentar</button></>:<p className="text-sm text-[#B8ADCA]">Cargando la Academia del Dragón…</p>}
         </div>
       </div>
     );
@@ -532,10 +532,10 @@ export default function App() {
   const streakLabel = profile.streakDays === 1 ? '1 día' : `${profile.streakDays} días`;
 
   return (
-    <div data-active-tab={activeTab} className="min-h-[100dvh] bg-[#10141D] text-[#E6EBF5] lg:h-[100dvh] lg:overflow-hidden">
+    <div data-active-tab={activeTab} className="min-h-[100dvh] bg-[#120F1D] text-[#F6F1FF] lg:h-[100dvh] lg:overflow-hidden">
       <div className="flex min-h-[100dvh] lg:h-full lg:min-h-0">
         {/* Desktop Sidebar — completely fixed in viewport while only the right panel scrolls */}
-        <aside className="hidden lg:flex lg:h-full lg:w-[216px] xl:w-60 2xl:w-64 lg:shrink-0 lg:flex-col lg:overflow-y-auto lg:border-r lg:border-white/8 lg:bg-[#151B27] lg:p-4">
+        <aside className="hidden lg:flex lg:h-full lg:w-[216px] xl:w-60 2xl:w-64 lg:shrink-0 lg:flex-col lg:overflow-y-auto lg:border-r lg:border-white/8 lg:bg-[#1C172C] lg:p-4">
           <button
             type="button"
             onClick={() => {
@@ -548,13 +548,13 @@ export default function App() {
               src="/art/dragon_crest_icon_1797614810917.webp"
               alt="Emblema DracoMate"
               referrerPolicy="no-referrer"
-              className="h-10 w-10 rounded-xl border border-[#D4AF37]/30"
+              className="h-10 w-10 rounded-xl border border-[#D4B4FF]/30"
             />
             <div className="min-w-0">
-              <div className="font-display-serif text-lg font-bold leading-none tracking-wide text-[#E6EBF5]">
+              <div className="font-display-serif text-lg font-bold leading-none tracking-wide text-[#F6F1FF]">
                 DracoMate
               </div>
-              <div className="mt-1 text-[11px] text-[#98A4BA]">Academia del Dragón</div>
+              <div className="mt-1 text-[11px] text-[#B8ADCA]">Academia del Dragón</div>
             </div>
           </button>
 
@@ -569,12 +569,13 @@ export default function App() {
                   onClick={() => {
                     setCurrentLesson(null);
                     if(id==='entrenar')setTrainingFocus('default');
+                    if(id==='aprender'){rightPaneRef.current?.scrollTo({top:0});window.scrollTo(0,0)}
                     setActiveTab(id);
                   }}
                   className={`flex min-h-[42px] w-full items-center justify-between gap-3 rounded-xl border px-3.5 text-sm font-medium transition duration-150 ${
                     active
-                      ? 'border-[#D4AF37]/30 bg-[#D4AF37]/12 text-[#D4AF37]'
-                      : 'border-transparent text-[#98A4BA] hover:bg-white/5 hover:text-[#E6EBF5]'
+                      ? 'border-[#D4B4FF]/30 bg-[#D4B4FF]/12 text-[#D4B4FF]'
+                      : 'border-transparent text-[#B8ADCA] hover:bg-white/5 hover:text-[#F6F1FF]'
                   }`}
                 >
                   <span className="flex items-center gap-3">
@@ -592,22 +593,22 @@ export default function App() {
           </nav>
 
           {/* Always-visible Rank & Stats Card (no need to scroll to page bottom) */}
-          <div className="mt-6 rounded-xl border border-white/8 bg-[#10141D]/75 p-3.5">
+          <div className="mt-6 rounded-xl border border-white/8 bg-[#120F1D]/75 p-3.5">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-[11px] font-medium text-[#D4AF37]">
+              <span className="text-[11px] font-medium text-[#D4B4FF]">
                 Rango {sidebarRank.current.level} · {sidebarRank.current.name}
               </span>
-              <span className="font-mono text-[11px] tabular-nums text-[#98A4BA]">
+              <span className="font-mono text-[11px] tabular-nums text-[#B8ADCA]">
                 {sidebarRank.progressPct}%
               </span>
             </div>
-            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#1B2332]">
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#261F38]">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-[#D4AF37] to-[#E8C95F] transition-all duration-300"
+                className="h-full rounded-full bg-gradient-to-r from-[#D4B4FF] to-[#E7D1FF] transition-all duration-300"
                 style={{width: `${sidebarRank.progressPct}%`}}
               />
             </div>
-            <div className="mt-1.5 flex items-center justify-between font-mono text-[10px] tabular-nums text-[#98A4BA]">
+            <div className="mt-1.5 flex items-center justify-between font-mono text-[10px] tabular-nums text-[#B8ADCA]">
               <span>{profile.xp} XP</span>
               <span>
                 {sidebarRank.next ? `Meta ${sidebarRank.next.minXp} XP` : 'Máximo'}
@@ -616,11 +617,11 @@ export default function App() {
 
             <div className="mt-3 grid grid-cols-3 gap-2 border-t border-white/8 pt-3 text-center">
               <div>
-                <div className="inline-flex items-center gap-1 font-mono text-xs font-bold tabular-nums text-[#D4AF37]">
+                <div className="inline-flex items-center gap-1 font-mono text-xs font-bold tabular-nums text-[#D4B4FF]">
                   <Flame className="h-3 w-3" />
                   {profile.streakDays}
                 </div>
-                <div className="text-[10px] text-[#98A4BA]">
+                <div className="text-[10px] text-[#B8ADCA]">
                   {profile.streakDays === 1 ? 'día' : 'días'}
                 </div>
               </div>
@@ -628,13 +629,13 @@ export default function App() {
                 <div className="font-mono text-xs font-bold tabular-nums text-[#35C98A]">
                   {completedLessonsCount}/{PUBLISHED_LESSONS.length}
                 </div>
-                <div className="text-[10px] text-[#98A4BA]">lecciones</div>
+                <div className="text-[10px] text-[#B8ADCA]">lecciones</div>
               </div>
               <div>
-                <div className="font-mono text-xs font-bold tabular-nums text-[#B497EE]">
+                <div className="font-mono text-xs font-bold tabular-nums text-[#CCADFF]">
                   {profile.crystals}
                 </div>
-                <div className="text-[10px] text-[#98A4BA]">cristales</div>
+                <div className="text-[10px] text-[#B8ADCA]">cristales</div>
               </div>
             </div>
           </div>
@@ -651,10 +652,10 @@ export default function App() {
                       resumeIndex: activeLessonRecord.exerciseIndex,
                     })
                   }
-                  className="w-full rounded-xl border border-[#D4AF37]/30 bg-[#D4AF37]/10 px-3 py-2 text-left transition hover:border-[#D4AF37]/60"
+                  className="w-full rounded-xl border border-[#D4B4FF]/30 bg-[#D4B4FF]/10 px-3 py-2 text-left transition hover:border-[#D4B4FF]/60"
                 >
-                  <div className="text-[10px] font-medium text-[#D4AF37]">Continuar lección</div>
-                  <div className="mt-0.5 truncate text-xs font-semibold text-[#E6EBF5]">
+                  <div className="text-[10px] font-medium text-[#D4B4FF]">Continuar lección</div>
+                  <div className="mt-0.5 truncate text-xs font-semibold text-[#F6F1FF]">
                     {sidebarResumeTarget.title}
                   </div>
                 </button>
@@ -668,7 +669,7 @@ export default function App() {
                   }}
                   className="flex w-full items-center justify-between rounded-xl border border-[#35C98A]/25 bg-[#35C98A]/8 px-3 py-2 text-left text-xs transition hover:border-[#35C98A]/55"
                 >
-                  <span className="text-[#E6EBF5]">Repasos pendientes</span>
+                  <span className="text-[#F6F1FF]">Repasos pendientes</span>
                   <span className="font-mono font-bold tabular-nums text-[#35C98A]">
                     {dueReviewsCount}
                   </span>
@@ -678,9 +679,9 @@ export default function App() {
           ) : null}
 
           <div className="mt-auto space-y-2.5 border-t border-white/8 pt-3.5">
-            <div className="flex items-center justify-between text-[11px] text-[#98A4BA]">
+            <div className="flex items-center justify-between text-[11px] text-[#B8ADCA]">
               <span>Racha actual</span>
-              <span className="font-mono tabular-nums text-[#D4AF37]">{streakLabel}</span>
+              <span className="font-mono tabular-nums text-[#D4B4FF]">{streakLabel}</span>
             </div>
             <PWAInstallButton compact />
           </div>
@@ -693,7 +694,7 @@ export default function App() {
         >
           {/* Compact Mobile Header (hidden during active lesson for distraction-free full viewport) */}
           {!currentLesson && (
-            <header className="mobile-app-header sticky top-0 z-40 flex min-h-[3.25rem] min-w-0 items-center justify-between gap-2 border-b border-white/8 bg-[#10141D]/92 px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur-md sm:px-5 lg:hidden">
+            <header className="mobile-app-header sticky top-0 z-40 flex min-h-[3.25rem] min-w-0 items-center justify-between gap-2 border-b border-white/8 bg-[#120F1D]/92 px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur-md sm:px-5 lg:hidden">
               <button
                 type="button"
                 onClick={() => {
@@ -706,18 +707,18 @@ export default function App() {
                   src="/art/dragon_crest_icon_1797614810917.webp"
                   alt="DracoMate"
                   referrerPolicy="no-referrer"
-                  className="h-7 w-7 shrink-0 rounded-lg border border-[#D4AF37]/25"
+                  className="h-7 w-7 shrink-0 rounded-lg border border-[#D4B4FF]/25"
                 />
-                <span className="font-display-serif truncate text-base font-bold text-[#E6EBF5]">
+                <span className="font-display-serif truncate text-base font-bold text-[#F6F1FF]">
                   DracoMate
                 </span>
               </button>
               <div className="flex shrink-0 items-center gap-3 font-mono text-xs tabular-nums">
-                <span className="inline-flex items-center gap-1 whitespace-nowrap text-[#D4AF37]">
+                <span className="inline-flex items-center gap-1 whitespace-nowrap text-[#D4B4FF]">
                   <Flame className="h-3.5 w-3.5 shrink-0" />
                   {profile.streakDays}
                 </span>
-                <span className="whitespace-nowrap text-[#98A4BA]">{profile.xp} XP</span>
+                <span className="whitespace-nowrap text-[#B8ADCA]">{profile.xp} XP</span>
               </div>
             </header>
           )}
@@ -750,7 +751,7 @@ export default function App() {
               /></Suspense>
             ) : activeTab === 'aprender' ? (
               <>
-              <Route28 route={profile.route28} stats={skillStats} placed={profile.placementCompleted} due={dueReviewsCount}
+              <Route28 games={games} route={profile.route28} stats={skillStats} placed={profile.placementCompleted} due={dueReviewsCount}
                 save={route28=>saveProfilePatch(prev=>({...prev,route28}))}
                 placement={()=>setShowOnboarding(true)}
                 lesson={id=>{const lesson=PUBLISHED_LESSONS.find(l=>l.id===id);if(lesson)setCurrentLesson({lesson,resumeIndex:activeLessonRecord?.lessonId===id?activeLessonRecord.exerciseIndex:0})}}
@@ -804,6 +805,7 @@ export default function App() {
                   animationsEnabled={profile.settings.animationsEnabled}
                   soundEnabled={profile.settings.soundEnabled}
                   hapticsEnabled={profile.settings.hapticsEnabled}
+                  mentor={profile.route28?.mentor}
                   initialMode={trainingFocus}
                   routeSession={session&&profile.route28?{...session,count:profile.route28.attempts.length,target:goal(profile.route28.history.length),back:()=>setActiveTab('aprender'),
                   attempt:(key,ok)=>{void saveProfilePatch(prev=>prev.route28?{...prev,route28:record(prev.route28,key,ok)}:prev).catch(()=>setStorageError(true))}}:undefined}
@@ -864,7 +866,7 @@ export default function App() {
       {!currentLesson && (
       <nav
         aria-label="Navegación móvil"
-        className="fixed bottom-0 left-0 right-0 z-40 grid min-h-[4rem] grid-cols-5 items-stretch border-t border-white/10 bg-[#151B27]/96 px-1 pb-[max(0.4rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:px-6 lg:hidden"
+        className="fixed bottom-0 left-0 right-0 z-40 grid min-h-[4rem] grid-cols-5 items-stretch border-t border-white/10 bg-[#1C172C]/96 px-1 pb-[max(0.4rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:px-6 lg:hidden"
       >
         {NAV_ITEMS.map(({id, label, icon: Icon}) => {
           const active = activeTab === id && !currentLesson;
@@ -876,23 +878,24 @@ export default function App() {
               onClick={() => {
                 setCurrentLesson(null);
                 if(id==='entrenar')setTrainingFocus('default');
+                    if(id==='aprender'){rightPaneRef.current?.scrollTo({top:0});window.scrollTo(0,0)}
                     setActiveTab(id);
               }}
               aria-current={active ? 'page' : undefined}
               className={`relative flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-1 px-0.5 pt-1.5 transition duration-150 ${
-                active ? 'text-[#D4AF37]' : 'text-[#98A4BA] hover:text-[#E6EBF5]'
+                active ? 'text-[#D4B4FF]' : 'text-[#B8ADCA] hover:text-[#F6F1FF]'
               }`}
             >
               <span
                 aria-hidden="true"
                 className={`absolute left-1/2 top-0 h-[2px] w-7 -translate-x-1/2 rounded-b-full transition-opacity duration-150 ${
-                  active ? 'bg-[#D4AF37] opacity-100' : 'opacity-0'
+                  active ? 'bg-[#D4B4FF] opacity-100' : 'opacity-0'
                 }`}
               />
               <span className="relative inline-flex items-center justify-center">
                 <Icon className="h-[19px] w-[19px] shrink-0" />
                 {showBadge && (
-                  <span className="absolute -right-2 -top-1 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-[#35C98A] px-1 font-mono text-[9px] font-bold leading-none tabular-nums text-[#10141D]">
+                  <span className="absolute -right-2 -top-1 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-[#35C98A] px-1 font-mono text-[9px] font-bold leading-none tabular-nums text-[#120F1D]">
                     {dueReviewsCount > 9 ? '9+' : dueReviewsCount}
                   </span>
                 )}

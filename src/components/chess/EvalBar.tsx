@@ -43,7 +43,7 @@ export const EvalBar: React.FC<EvalBarProps> = ({
   if (layout === 'horizontal') {
     return (
       <div
-        className="relative flex h-5 w-full overflow-hidden rounded-lg border border-white/10 bg-[#1B2332]"
+        className="relative flex h-5 w-full overflow-hidden rounded-lg border border-white/10 bg-[#261F38]"
         role="meter"
         aria-label={`Evaluación del motor: ${label}`}
         aria-valuemin={0}
@@ -51,12 +51,12 @@ export const EvalBar: React.FC<EvalBarProps> = ({
         aria-valuenow={Math.round(whitePct)}
       >
         <div
-          className="h-full bg-[#E6EBF5] transition-all duration-300 ease-out"
+          className="h-full bg-[#F6F1FF] transition-all duration-300 ease-out"
           style={{width: `${whitePct}%`}}
         />
         <span
           className={`pointer-events-none absolute top-1/2 -translate-y-1/2 font-mono text-[10px] font-bold tabular-nums ${
-            whiteLeading ? 'left-2 text-[#10141D]' : 'right-2 text-[#E6EBF5]'
+            whiteLeading ? 'left-2 text-[#120F1D]' : 'right-2 text-[#F6F1FF]'
           }`}
         >
           {label}
@@ -69,7 +69,7 @@ export const EvalBar: React.FC<EvalBarProps> = ({
   const isFlipped = orientation === 'b';
   return (
     <div
-      className="relative flex h-full min-h-[240px] w-6 shrink-0 overflow-hidden rounded-lg border border-white/12 bg-[#1B2332]"
+      className="relative flex h-full min-h-[240px] w-6 shrink-0 overflow-hidden rounded-lg border border-white/12 bg-[#261F38]"
       role="meter"
       aria-label={`Evaluación del motor: ${label}`}
       aria-valuemin={0}
@@ -77,7 +77,7 @@ export const EvalBar: React.FC<EvalBarProps> = ({
       aria-valuenow={Math.round(whitePct)}
     >
       <div
-        className="absolute left-0 right-0 bg-[#E6EBF5] transition-all duration-300 ease-out"
+        className="absolute left-0 right-0 bg-[#F6F1FF] transition-all duration-300 ease-out"
         style={
           isFlipped
             ? {top: 0, height: `${whitePct}%`}
@@ -87,8 +87,8 @@ export const EvalBar: React.FC<EvalBarProps> = ({
       <span
         className={`pointer-events-none absolute left-1/2 z-10 -translate-x-1/2 font-mono text-[9px] font-bold leading-none tabular-nums ${
           whiteLeading
-            ? `${isFlipped ? 'top-1.5' : 'bottom-1.5'} text-[#10141D]`
-            : `${isFlipped ? 'bottom-1.5' : 'top-1.5'} text-[#E6EBF5]`
+            ? `${isFlipped ? 'top-1.5' : 'bottom-1.5'} text-[#120F1D]`
+            : `${isFlipped ? 'bottom-1.5' : 'top-1.5'} text-[#F6F1FF]`
         }`}
       >
         {label}

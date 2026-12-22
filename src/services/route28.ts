@@ -1,5 +1,4 @@
 import type { ThemeFilter } from './trainingDeck.ts';
-import type { SkillProgress } from '../types/index.ts';
 
 export const weeks = [
   'Protege tus piezas',
@@ -149,6 +148,7 @@ export type Route = {
   retries: number;
   start?: number;
   name?: string;
+  mentor?: 'aelyra' | 'varkhan';
 };
 export const freshRoute = (): Route => ({ history: [], attempts: [], retries: 0 });
 export function goal(day: number) {
@@ -179,49 +179,13 @@ export function advance(r: Route, entry: Entry): Route {
     retries: 0,
   };
 }
-export function mission(r: Route, stats: SkillProgress[]) {
-  const d = r.history.length,
-    previous = r.history.at(-1);
-  const weak = stats
-    .filter((s) => s.diagnostic?.total)
-    .sort(
-      (a, b) =>
-        a.diagnostic!.correct / a.diagnostic!.total - b.diagnostic!.correct / b.diagnostic!.total,
-    )[0];
-  const themes: Record<string, ThemeFilter> = {
-    vision: 'defensa',
-    safety: 'defensa',
-    threats: 'defensa',
-    development: 'apertura',
-    tactics: 'tactica',
-    checkmate: 'mate1',
-    endgames: 'final',
-    strategy: 'tactica',
-  };
-  const topic = days[d]?.[2] ?? 'todos';
-  const reinforce = previous && (previous.score / previous.total < 0.6 || (previous.lost ?? 0) >= 2);
-  const focus: ThemeFilter =
-    reinforce && (previous.lost ?? 0) >= 2
-      ? 'defensa'
-      : reinforce
-        ? days[d - 1][2]
-        : weak?.diagnostic && weak.diagnostic.correct < weak.diagnostic.total
-          ? themes[weak.skill]
-          : topic;
-  return {
-    topic,
-    focus,
-    reinforce,
-    level: r.retries || reinforce || !previous || previous.score < previous.total ? 'easy' : 'medium',
-  };
-}
-
 export function validRoute(r?: Route) {
   if (r === undefined) return true;
   const optional = (v?: number) => v === undefined || (Number.isInteger(v) && v >= 0);
   return (
     !!r &&
     optional(r.start) &&
+    (r.mentor === undefined || r.mentor === 'aelyra' || r.mentor === 'varkhan') &&
     (r.name === undefined || typeof r.name === 'string') &&
     Number.isInteger(r.retries) &&
     r.retries >= 0 &&

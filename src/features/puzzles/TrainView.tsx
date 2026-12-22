@@ -1,3 +1,5 @@
+import {MENTORS} from '../../components/mentors/mentorData.ts';
+import {explainAttempt} from '../../services/coach.ts';
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {ArrowRight, CalendarClock, CheckCircle2, Lightbulb, RotateCcw, Target} from 'lucide-react';
 import {ChessBoard} from '../../components/chess/ChessBoard.tsx';
@@ -37,6 +39,7 @@ import {
 } from '../../types/index.ts';
 
 interface TrainViewProps {
+  mentor?:'aelyra'|'varkhan';
   routeSession?:{topic:ThemeFilter;level:string;test:boolean;count:number;target:number;back:()=>void;attempt:(key:string,ok:boolean)=>void};
   boardTheme: BoardThemeDefinition;
   showCoordinates: boolean;
@@ -63,7 +66,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
   animationsEnabled,
   soundEnabled,
   hapticsEnabled,
-  routeSession,
+  mentor='aelyra',routeSession,
   initialMode = 'default',
   solvedPuzzleIds,
   reviewQueue,
@@ -307,7 +310,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
         : currentPuzzle.explanation;
       setFeedback({
         ok,
-        text: ok ? success : 'No es la continuación exacta. Revisa la amenaza y vuelve a intentarlo.',
+        text: ok ? success : explainAttempt(played.nextFen,played.move.to,currentPuzzle.skill),
       });
       playSound(ok ? 'success' : 'error', soundEnabled);
       triggerHaptic(ok ? 20 : [30, 30], hapticsEnabled);
@@ -385,18 +388,18 @@ export const TrainView: React.FC<TrainViewProps> = ({
       {/* Compact Header + Mode Switcher */}
       <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div className="sr-only sm:not-sr-only">
-          <h1 className="font-display-serif text-2xl font-bold text-[#E6EBF5]">Entrenar</h1>
-          <p className="mt-1 text-sm text-[#98A4BA]">Táctica, mate y repasos espaciados.</p>
+          <h1 className="font-display-serif text-2xl font-bold text-[#F6F1FF]">Entrenar</h1>
+          <p className="mt-1 text-sm text-[#B8ADCA]">Táctica, mate y repasos espaciados.</p>
         </div>
 
-        <div className="grid w-full grid-cols-2 gap-1 rounded-xl bg-[#1B2332] p-1 sm:inline-flex sm:w-auto sm:items-center">
+        <div className="grid w-full grid-cols-2 gap-1 rounded-xl bg-[#261F38] p-1 sm:inline-flex sm:w-auto sm:items-center">
           <button
             type="button"
             onClick={() => {
               if (mode !== 'puzzles' || adaptive) draw(filter, difficulty);
             }}
             className={`min-h-[44px] min-w-0 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold tabular-nums transition sm:px-3.5 ${
-              mode === 'puzzles' ? 'bg-[#D4AF37] text-[#10141D]' : 'text-[#98A4BA] hover:text-white'
+              mode === 'puzzles' ? 'bg-[#D4B4FF] text-[#120F1D]' : 'text-[#B8ADCA] hover:text-white'
             }`}
           >
             Problemas ({solvedPuzzleIds.length}/{catalog.length})
@@ -412,7 +415,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
               resetPositionState();
             }}
             className={`min-h-[44px] min-w-0 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold tabular-nums transition sm:px-3.5 ${
-              mode === 'reviews' ? 'bg-[#D4AF37] text-[#10141D]' : 'text-[#98A4BA] hover:text-white'
+              mode === 'reviews' ? 'bg-[#D4B4FF] text-[#120F1D]' : 'text-[#B8ADCA] hover:text-white'
             }`}
           >
             Repasos ({dueReviews.length})
@@ -420,9 +423,9 @@ export const TrainView: React.FC<TrainViewProps> = ({
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-2 rounded-xl border border-[#7853BA]/30 bg-[#7853BA]/10 px-2.5 py-1 sm:py-2.5">
+      <div className="flex items-center justify-between gap-2 rounded-xl border border-[#9771D3]/30 bg-[#9771D3]/10 px-2.5 py-1 sm:py-2.5">
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-[#E6EBF5]">
+          <p className="text-sm font-semibold text-[#F6F1FF]">
             {adaptive
               ? `Sesión de dominio · ${Math.min(puzzleIdx + 1, deck.length)}/${deck.length}`
               : 'Práctica adaptativa'}
@@ -435,7 +438,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
         </div>
         <button
           onClick={beginAdaptive}
-          className="min-h-[44px] shrink-0 rounded-lg border border-[#B497EE]/40 px-3 text-xs font-semibold text-[#D6CDF5]"
+          className="min-h-[44px] shrink-0 rounded-lg border border-[#CCADFF]/40 px-3 text-xs font-semibold text-[#D6CDF5]"
         >
           {adaptive ? 'Nueva sesión' : 'Empezar'}
         </button>
@@ -452,7 +455,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
             type="button"
             aria-expanded={mobileFiltersOpen}
             onClick={() => setMobileFiltersOpen((v) => !v)}
-            className="compact-filter-toggle min-h-[36px] w-full items-center justify-between rounded-lg border border-white/10 bg-[#151B27] px-3 text-xs font-medium text-[#D4AF37]"
+            className="compact-filter-toggle min-h-[36px] w-full items-center justify-between rounded-lg border border-white/10 bg-[#1C172C] px-3 text-xs font-medium text-[#D4B4FF]"
           >
             <span>Filtros de entrenamiento</span>
             <span>{mobileFiltersOpen ? 'Cerrar' : 'Abrir'}</span>
@@ -467,7 +470,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
               onChange={(e) => {
                 draw(e.target.value as ThemeFilter, difficulty);
               }}
-              className="min-h-[44px] min-w-0 rounded-xl border border-white/10 bg-[#1B2332] px-2 text-xs text-[#E6EBF5] sm:text-sm"
+              className="min-h-[44px] min-w-0 rounded-xl border border-white/10 bg-[#261F38] px-2 text-xs text-[#F6F1FF] sm:text-sm"
             >
               {TOPICS.map(([key, label]) => (
                 <option key={key} value={key}>
@@ -481,7 +484,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
               onChange={(e) => {
                 draw(filter, e.target.value);
               }}
-              className="min-h-[44px] min-w-0 rounded-xl border border-white/10 bg-[#1B2332] px-2 text-xs text-[#E6EBF5] sm:text-sm"
+              className="min-h-[44px] min-w-0 rounded-xl border border-white/10 bg-[#261F38] px-2 text-xs text-[#F6F1FF] sm:text-sm"
             >
               <option value="all">Todos los niveles</option>
               <option value="easy">Menos de 800</option>
@@ -489,7 +492,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
               <option value="hard">1200 o más</option>
             </select>
           </div>
-          <div className="hidden flex-wrap items-center gap-2 rounded-xl border border-white/8 bg-[#151B27] p-2 md:flex">
+          <div className="hidden flex-wrap items-center gap-2 rounded-xl border border-white/8 bg-[#1C172C] p-2 md:flex">
             {TOPICS.map(([key, label]) => (
               <button
                 key={key}
@@ -500,8 +503,8 @@ export const TrainView: React.FC<TrainViewProps> = ({
                 }}
                 className={`min-h-[42px] shrink-0 whitespace-nowrap rounded-lg border px-3 text-xs font-medium transition ${
                   filter === key
-                    ? 'border-[#D4AF37] bg-[#D4AF37]/15 text-[#E6EBF5]'
-                    : 'border-white/10 bg-[#1B2332] text-[#98A4BA] hover:text-white'
+                    ? 'border-[#D4B4FF] bg-[#D4B4FF]/15 text-[#F6F1FF]'
+                    : 'border-white/10 bg-[#261F38] text-[#B8ADCA] hover:text-white'
                 }`}
               >
                 {label}
@@ -513,7 +516,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
               onChange={(e) => {
                 draw(filter, e.target.value);
               }}
-              className="min-h-[42px] shrink-0 rounded-lg border border-white/10 bg-[#1B2332] px-2 text-xs text-[#E6EBF5]"
+              className="min-h-[42px] shrink-0 rounded-lg border border-white/10 bg-[#261F38] px-2 text-xs text-[#F6F1FF]"
             >
               <option value="all">Todos los niveles</option>
               <option value="easy">Menos de 800</option>
@@ -534,7 +537,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
 
       </>}
       {adaptiveDone ? (
-        <div className="rounded-2xl border border-[#35C98A]/30 bg-[#1B2332] p-6">
+        <div className="rounded-2xl border border-[#35C98A]/30 bg-[#261F38] p-6">
           <h2 className="text-xl font-semibold">Sesión terminada</h2>
           <p className="mt-2 text-sm">
             {adaptiveCorrect}/{deck.length} resueltos sin ayuda. Los errores o pistas se convierten en
@@ -542,7 +545,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
           </p>
           <button
             onClick={() => draw('todos', 'all')}
-            className="mt-4 min-h-[44px] rounded-xl bg-[#D4AF37] px-4 text-sm font-semibold text-[#10141D]"
+            className="mt-4 min-h-[44px] rounded-xl bg-[#D4B4FF] px-4 text-sm font-semibold text-[#120F1D]"
           >
             Volver a problemas
           </button>
@@ -550,7 +553,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
       ) : routeSession && !currentPuzzle ? (
         <button className="p-4" onClick={()=>draw(routeTopic,'all','repeat')}>No quedan posiciones nuevas de este tema. Repasar las anteriores</button>
       ) : mode === 'puzzles' && !currentPuzzle ? (
-        <div className="rounded-2xl border border-white/10 bg-[#1B2332] p-5 text-center">
+        <div className="rounded-2xl border border-white/10 bg-[#261F38] p-5 text-center">
           <h2 className="text-lg font-semibold">
             {filteredPuzzles.length
               ? 'Ya viste todas las posiciones de este grupo'
@@ -565,7 +568,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
             {unseen(catalog, seen, solvedPuzzleIds).length > 0 && (
               <button
                 onClick={() => draw('todos', 'all')}
-                className="min-h-11 rounded-xl bg-[#D4AF37] px-5 font-semibold text-[#10141D]"
+                className="min-h-11 rounded-xl bg-[#D4B4FF] px-5 font-semibold text-[#120F1D]"
               >
                 Buscar ejercicios nuevos
               </button>
@@ -581,10 +584,10 @@ export const TrainView: React.FC<TrainViewProps> = ({
           </div>
         </div>
       ) : mode === 'reviews' && dueReviews.length === 0 && !reviewSnapshot ? (
-        <div className="rounded-2xl border border-[#35C98A]/30 bg-[#1B2332] p-8 text-center">
+        <div className="rounded-2xl border border-[#35C98A]/30 bg-[#261F38] p-8 text-center">
           <CalendarClock className="mx-auto h-10 w-10 text-[#35C98A]" />
-          <h2 className="mt-3 text-lg font-semibold text-[#E6EBF5]">Todo al día</h2>
-          <p className="mt-1 text-sm text-[#98A4BA]">
+          <h2 className="mt-3 text-lg font-semibold text-[#F6F1FF]">Todo al día</h2>
+          <p className="mt-1 text-sm text-[#B8ADCA]">
             No tienes repasos disponibles ahora. Tus errores, pistas y jugadas críticas aparecen aquí.
           </p>
         </div>
@@ -592,7 +595,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
         <div className="chess-workbench">
           {/* Mobile 1-line turn/status bar above the board */}
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 px-0.5 text-sm md:hidden">
-            <span className="min-w-0 break-words font-semibold text-[#E6EBF5]">
+            <span className="min-w-0 break-words font-semibold text-[#F6F1FF]">
               {mode === 'puzzles' && currentPuzzle
                 ? remainingMate
                   ? prompt
@@ -601,7 +604,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
                   ? SKILL_LABELS[currentReview.skill]
                   : ''}
             </span>
-            <span className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs tabular-nums text-[#D4AF37]">
+            <span className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs tabular-nums text-[#D4B4FF]">
               {mode === 'puzzles' && currentPuzzle && (
                 <CheckCircle2
                   className={`h-3.5 w-3.5 text-[#35C98A] ${solvedPuzzleIds.includes(currentPuzzle.id) ? '' : 'invisible'}`}
@@ -616,7 +619,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
                 href={currentPuzzle.sourceUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="text-xs text-[#D4AF37] underline"
+                className="text-xs text-[#D4B4FF] underline"
               >
                 Lichess
               </a>
@@ -625,7 +628,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
 
           {(mode === 'reviews' || !remainingMate) && (
             <p
-              className={`${mode === 'puzzles' ? 'compact-puzzle-prompt' : ''} rounded-xl border border-white/10 bg-[#1B2332] px-3 py-2 text-sm leading-relaxed text-[#E6EBF5] md:hidden`}
+              className={`${mode === 'puzzles' ? 'compact-puzzle-prompt' : ''} rounded-xl border border-white/10 bg-[#261F38] px-3 py-2 text-sm leading-relaxed text-[#F6F1FF] md:hidden`}
             >
               {mode === 'reviews' && currentReview ? localizeNotationTextEs(currentReview.prompt) : prompt}
             </p>
@@ -660,8 +663,8 @@ export const TrainView: React.FC<TrainViewProps> = ({
             {/* Desktop metadata & title */}
             {mode === 'puzzles' && currentPuzzle && (
               <div className="hidden md:block">
-                <div className="flex flex-wrap items-center gap-x-2 text-xs text-[#98A4BA]">
-                  <span className="text-[#D4AF37]">{SKILL_LABELS[currentPuzzle.skill]}</span>
+                <div className="flex flex-wrap items-center gap-x-2 text-xs text-[#B8ADCA]">
+                  <span className="text-[#D4B4FF]">{SKILL_LABELS[currentPuzzle.skill]}</span>
                   <span aria-hidden="true">·</span>
                   <span className="font-mono tabular-nums">~{currentPuzzle.rating}</span>
                   <span aria-hidden="true">·</span>
@@ -671,7 +674,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
                       href={currentPuzzle.sourceUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-[#D4AF37] underline"
+                      className="text-[#D4B4FF] underline"
                     >
                       {currentPuzzle.defensive ? 'Posición de origen' : 'Partida original'}
                     </a>
@@ -687,35 +690,34 @@ export const TrainView: React.FC<TrainViewProps> = ({
                     )}
                   </span>
                 </div>
-                <h2 className="mt-1 text-xl font-bold text-[#E6EBF5]">{localizeNotationTextEs(title)}</h2>
+                <h2 className="mt-1 text-xl font-bold text-[#F6F1FF]">{localizeNotationTextEs(title)}</h2>
               </div>
             )}
 
             {mode === 'reviews' && currentReview && (
               <div className="hidden md:block">
-                <div className="text-xs text-[#D4AF37]">
+                <div className="text-xs text-[#D4B4FF]">
                   Repaso espaciado ·{' '}
                   {currentReview.intervalDays
                     ? `Intervalo: ${currentReview.intervalDays} días`
                     : 'Repaso reciente'}
                 </div>
-                <h2 className="mt-1 text-xl font-bold text-[#E6EBF5]">{SKILL_LABELS[currentReview.skill]}</h2>
+                <h2 className="mt-1 text-xl font-bold text-[#F6F1FF]">{SKILL_LABELS[currentReview.skill]}</h2>
               </div>
             )}
 
-            {/* Mobile compact prompt / feedback strip (zero scroll) */}
-            <div
+            <div role="status" aria-live="polite"
               className={`${!feedback && !showHint ? 'hidden' : ''} rounded-xl border px-3 py-3 text-sm leading-relaxed md:hidden ${
                 feedback
                   ? feedback.ok
-                    ? 'border-[#35C98A]/40 bg-[#35C98A]/10 text-[#E6EBF5]'
-                    : 'border-[#EF4444]/40 bg-[#EF4444]/10 text-[#E6EBF5]'
-                  : 'border-white/10 bg-[#1B2332] text-[#E6EBF5]/90'
+                    ? 'border-[#35C98A]/40 bg-[#35C98A]/10 text-[#F6F1FF]'
+                    : 'border-[#EF4444]/40 bg-[#EF4444]/10 text-[#F6F1FF]'
+                  : 'border-white/10 bg-[#261F38] text-[#F6F1FF]/90'
               }`}
             >
               {localizeNotationTextEs(
                 feedback
-                  ? feedback.text
+                  ? MENTORS[mentor].name+' · '+feedback.text
                   : showHint && mode === 'puzzles' && currentPuzzle
                     ? `Pista: ${hintText}`
                     : mode === 'reviews' && currentReview
@@ -727,7 +729,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
             {/* Rich MentorCard on tablet/desktop */}
             <div className="hidden md:block">
               <MentorCard
-                mentorId="aelyra"
+                mentorId={mentor}
                 mood={feedback ? (feedback.ok ? 'happy' : 'warning') : 'thinking'}
                 message={localizeNotationTextEs(
                   feedback
@@ -751,7 +753,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
                   )
                 }
                 disabled={!reviewSquares.length}
-                className="min-h-[44px] rounded-xl bg-[#35C98A] px-4 text-sm font-semibold text-[#10141D] disabled:opacity-45"
+                className="min-h-[44px] rounded-xl bg-[#35C98A] px-4 text-sm font-semibold text-[#120F1D] disabled:opacity-45"
               >
                 Comprobar selección
               </button>
@@ -762,7 +764,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
                   <button
                     key={ch.id}
                     onClick={() => finishReview(ch.isCorrect, currentReview)}
-                    className="min-h-[44px] w-full rounded-xl border border-white/15 bg-[#1B2332] p-3 text-left text-sm"
+                    className="min-h-[44px] w-full rounded-xl border border-white/15 bg-[#261F38] p-3 text-left text-sm"
                   >
                     {localizeNotationTextEs(ch.label)}
                   </button>
@@ -772,7 +774,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
             {replyPending && (
               <div
                 role="status"
-                className="rounded-lg border border-[#D4AF37]/20 bg-[#D4AF37]/8 p-3 text-sm text-[#D4AF37]"
+                className="rounded-lg border border-[#D4B4FF]/20 bg-[#D4B4FF]/8 p-3 text-sm text-[#D4B4FF]"
               >
                 Respuesta del rival…
               </div>
@@ -786,9 +788,9 @@ export const TrainView: React.FC<TrainViewProps> = ({
                     setShowHint(true);
                     setHadError(true);
                   }}
-                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-[#7853BA]/50 bg-[#7853BA]/15 px-4 text-sm font-medium text-[#E6EBF5]"
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-[#9771D3]/50 bg-[#9771D3]/15 px-4 text-sm font-medium text-[#F6F1FF]"
                 >
-                  <Lightbulb className="h-4 w-4 shrink-0 text-[#D4AF37]" />
+                  <Lightbulb className="h-4 w-4 shrink-0 text-[#D4B4FF]" />
                   <span>{showHint ? 'Pista visible' : 'Ver pista'}</span>
                 </button>
               )}
@@ -797,7 +799,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
                 <button
                   type="button"
                   onClick={() => resetPositionState(true)}
-                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#D4AF37] px-4 text-sm font-semibold text-[#10141D]"
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#D4B4FF] px-4 text-sm font-semibold text-[#120F1D]"
                 >
                   <RotateCcw className="h-4 w-4 shrink-0" />
                   Reintentar
@@ -808,7 +810,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
                 <button
                   type="button"
                   onClick={handleNext}
-                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-white/15 bg-[#1B2332] px-2 text-sm font-medium text-[#E6EBF5]"
+                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-white/15 bg-[#261F38] px-2 text-sm font-medium text-[#F6F1FF]"
                 >
                   Otro ejercicio <ArrowRight size={16} />
                 </button>
@@ -818,7 +820,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
                 <button
                   type="button"
                   onClick={handleNext}
-                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#35C98A] px-4 text-sm font-semibold text-[#10141D]"
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#35C98A] px-4 text-sm font-semibold text-[#120F1D]"
                 >
                   Siguiente
                   <ArrowRight className="h-4 w-4 shrink-0" />
@@ -830,7 +832,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
                 onClick={() => {
                   reinforce(weakestSkill.skill);
                 }}
-                className="flex min-h-[44px] items-center gap-2 rounded-xl border border-[#7853BA]/30 bg-[#7853BA]/10 px-3 text-left text-xs text-[#D6CDF5]"
+                className="flex min-h-[44px] items-center gap-2 rounded-xl border border-[#9771D3]/30 bg-[#9771D3]/10 px-3 text-left text-xs text-[#D6CDF5]"
               >
                 <Target className="h-4 w-4 shrink-0" />
                 Reforzar: {SKILL_LABELS[weakestSkill.skill]} ({weakestSkill.masteryScore}%)

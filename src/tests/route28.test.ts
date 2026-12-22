@@ -1,14 +1,6 @@
+import { coach } from '../services/coach.ts';
 import { describe, it, expect } from 'vitest';
-import {
-  advance,
-  days,
-  freshRoute,
-  goal,
-  mission,
-  passed,
-  record,
-  validRoute,
-} from '../services/route28.ts';
+import { advance, days, freshRoute, goal, passed, record, validRoute } from '../services/route28.ts';
 import { PUBLISHED_LESSONS } from '../curriculum/lessons.ts';
 const entry = {
   note: 'Revisar jaques',
@@ -44,8 +36,13 @@ describe('Ruta de 28 días', () => {
   });
   it('adapta el refuerzo si regala piezas y admite copias antiguas', () => {
     expect(
-      mission({ ...freshRoute(), history: [{ ...entry, lost: 2, total: 5, score: 5 }] }, []),
-    ).toMatchObject({ focus: 'defensa', level: 'easy' });
+      coach(
+        { ...freshRoute(), history: [{ ...entry, lost: 2, total: 5, score: 5 }] },
+        [],
+        [],
+        'apertura',
+      ),
+    ).toMatchObject({ topic: 'defensa', level: 'easy' });
     expect(validRoute(undefined)).toBe(true);
     expect(validRoute({ ...freshRoute(), history: Array(29).fill(entry) })).toBe(false);
   });

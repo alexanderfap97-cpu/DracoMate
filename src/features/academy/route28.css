@@ -163,3 +163,169 @@
     grid-template-columns: repeat(3, 1fr);
   }
 }
+.route28 {
+  scroll-margin-top: 68px;
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(140deg, #2a203f, #1d182c 70%);
+  box-shadow: 0 14px 34px #09041245;
+  border-color: #76549190;
+}
+.route28 .r-head {
+  position: relative;
+  isolation: isolate;
+  margin: -16px;
+  padding: 20px;
+  width: calc(100% + 32px);
+  min-height: 132px;
+  background:
+    linear-gradient(90deg, #21152ff7 2%, #29183dd9 42%, #28143529 94%),
+    url('/art/dragon_awakening_art_1797614811264.webp') 74% 43% / cover;
+}
+.route28 .r-head[aria-expanded='true'] {
+  margin-bottom: 0;
+}
+.route28 .r-head[aria-expanded='false']:has(+ .r-track) {
+  margin-bottom: 0;
+}
+.route28 .r-head .grow {
+  max-width: 82%;
+  text-shadow: 0 1px 5px #0c041f;
+}
+.route28 .r-head svg {
+  margin-left: auto;
+  flex: none;
+}
+.route28 .r-head small {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: #e5ccff;
+}
+.route28 strong {
+  display: block;
+  letter-spacing: -0.035em;
+  font:
+    700 clamp(28px, 6vw, 44px)/1.15 Georgia,
+    serif;
+  margin: 6px 0;
+}
+.r-sub {
+  display: block;
+  color: #f1e6ff;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.r-launch {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 16px;
+  background: #e1c6ff;
+  color: #251538;
+  text-shadow: none;
+  border-radius: 18px;
+  font-size: 13px;
+  margin-top: 12px;
+}
+.r-switch {
+  background: #171222;
+  border-radius: 14px;
+  display: flex;
+  padding: 4px;
+  gap: 2px;
+  margin: 14px 0;
+}
+.r-body .r-switch button {
+  justify-content: center;
+  background: none;
+  color: #cfc3de;
+  border: none;
+  font-size: 13px;
+  padding: 6px;
+  min-height: 40px;
+}
+.r-body .r-switch button[aria-pressed='true'] {
+  background: #50366b;
+  color: #fff;
+  box-shadow: 0 1px 6px #12072377;
+}
+.r-coach {
+  display: flex;
+  gap: 12px;
+  padding: 14px;
+  background: linear-gradient(132deg, #50376870, #241d34);
+  border-radius: 16px;
+  border: 1px solid #b394eb38;
+  align-items: flex-start;
+}
+.r-coach img,
+.route28 fieldset img {
+  border-radius: 50%;
+  border: 2px solid #c39df0aa;
+  flex: none;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+.route28 fieldset img {
+  margin-bottom: 8px;
+}
+.route28 fieldset {
+  margin: 14px 0;
+}
+.route28 legend {
+  margin-bottom: 8px;
+}
+.route28 fieldset button[aria-pressed='true'] {
+  background: #4d336d;
+}
+.route28 .r-coach p {
+  margin: 4px 0;
+  color: #f2eaff;
+  font-size: 14px;
+}
+.route28 .r-coach details {
+  border: none;
+}
+.route28 .r-coach summary {
+  font-weight: 500;
+  font-size: 13px;
+  min-height: 38px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.route28 .r-grid button {
+  border-radius: 14px;
+  padding: 13px;
+  line-height: 1.45;
+}
+.route28 .r-grid small {
+  font-size: 10px;
+  margin-bottom: 4px;
+  letter-spacing: 0.06em;
+}
+.route28 [hidden] {
+  display: none;
+}
+.route28 .r-body form {
+  margin-top: 14px;
+}
+@media (min-width: 760px) {
+  .route28 .r-head {
+    background-position:
+      center,
+      75% 42%;
+    background-size:
+      cover,
+      65% auto;
+    background-repeat: no-repeat;
+    min-height: 180px;
+    padding: 26px 38px;
+  }
+  .r-sub {
+    font-size: 16px;
+  }
+  .route28 .r-grid button {
+    font-size: 15px;
+    padding: 18px;
+  }
+}
