@@ -1,3 +1,4 @@
+import {validRoute} from "../services/route28.ts";
 import {validatePuzzlePack} from '../services/puzzleFlow.ts';
 import {recordEvidence,type PracticeEvidence} from '../services/learning.ts';
 import Dexie, {type EntityTable} from 'dexie';
@@ -82,8 +83,8 @@ export function createDefaultProfile(): UserProfileRecord {
       animationsEnabled: true,
       showCoordinates: true,
       showLegalMoves: true,
-      boardThemeId: 'obsidiana',
-      unlockedThemeIds: ['obsidiana'],
+      boardThemeId: 'lavanda',
+      unlockedThemeIds: ['obsidiana','lavanda'],
       preferredMentorId: 'aelyra',
       assistanceLevel: 1,
     },
@@ -209,6 +210,7 @@ export async function importBackupPayload(rawJson: string): Promise<{ok: boolean
   const arrays: [unknown,string][]=[[data.lessonProgress,'lessonId'],[data.skillStats,'skill'],[data.games,'id'],[data.reviewQueue,'id']];
   if(arrays.some(([rows,key])=>!Array.isArray(rows)||rows.some(row=>!row||typeof row!=='object'||typeof row[key]!=='string'))||!Array.isArray(data.solvedPuzzleIds)||data.solvedPuzzleIds.some(x=>typeof x!=='string')||!Array.isArray(data.profile.unlockedAchievements)||!Array.isArray(data.profile.settings.unlockedThemeIds)||data.activeGame&&data.activeGame.id!=='current'||data.activeLesson&&data.activeLesson.id!=='current')return {ok:false,message:'Copia incompleta o dañada. No se ha modificado tu progreso.'};
   const {validAssessmentData}=await import('../services/progressAssessment.ts');
+  if(!validRoute(data.profile.route28))return {ok:false,message:'La ruta de 28 días está dañada. Se conserva tu progreso.'};
   if(!validAssessmentData(data.profile))return {ok:false,message:'La medición de aprendizaje de la copia está dañada. No se ha modificado tu progreso.'};
   try { await db.transaction(
     'rw',

@@ -42,10 +42,10 @@ export interface ChessBoardProps {
 const DRAG_THRESHOLD_PX = 6;
 
 const ARROW_COLORS: Record<string, string> = {
-  gold: '#D4AF37',
+  gold: '#D4B4FF',
   emerald: '#35C98A',
   crimson: '#EF4444',
-  violet: '#7853BA',
+  violet: '#9771D3',
 };
 
 const HIGHLIGHT_STYLES: Record<string, string> = {
@@ -394,15 +394,15 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
         WebkitTouchCallout: 'none',
       }}
     >
-      {!editorMode && <div role="status" aria-live="polite" data-board-status className={`mb-2 flex min-h-[30px] items-center justify-between gap-2 rounded-lg border px-2.5 py-1 text-xs font-semibold ${status.inCheck?'border-red-500/45 bg-red-950/65 text-red-100':'border-white/10 bg-[#151B27] text-[#C7D1E3]'}`}>
+      {!editorMode && <div role="status" aria-live="polite" data-board-status className={`mb-2 flex min-h-[30px] items-center justify-between gap-2 rounded-lg border px-2.5 py-1 text-xs font-semibold ${status.inCheck?'border-red-500/45 bg-red-950/65 text-red-100':'border-white/10 bg-[#1C172C] text-[#C7D1E3]'}`}>
         <span className="flex items-center gap-1.5"><span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full border border-white/40 ${status.turn==='w'?'bg-[#F1EEE2]':'bg-[#171E2B]'}`}/>{status.isGameOver?status.terminationEs:status.inCheck?`Jaque al rey ${status.turn==='w'?'blanco':'negro'}`:`Turno de ${status.turn==='w'?'blancas':'negras'}`}</span>
-        {selectedSquare&&<span className="font-mono text-[#D4AF37]">{selectedSquare.toUpperCase()}</span>}
+        {selectedSquare&&<span className="font-mono text-[#D4B4FF]">{selectedSquare.toUpperCase()}</span>}
         {status.checkedKingSquare&&!selectedSquare&&<span className="font-mono text-red-300">{status.checkedKingSquare.toUpperCase()}</span>}
       </div>}
 
       <div
         ref={boardRef}
-        className={`isolate relative aspect-square w-full overflow-hidden rounded-xl border border-[#D4AF37]/40 shadow-[0_18px_45px_-14px_rgba(0,0,0,0.65)] ${interactive||selectionMode||editorMode?'touch-none':'touch-pan-y'}`}
+        className={`isolate relative aspect-square w-full overflow-hidden rounded-xl border border-[#D4B4FF]/40 shadow-[0_18px_45px_-14px_rgba(0,0,0,0.65)] ${interactive||selectionMode||editorMode?'touch-none':'touch-pan-y'}`}
         data-board-motion={moveFx.performed?'move':'idle'}
         onPointerDown={handleBoardPointerDown}
         onPointerMove={handleBoardPointerMove}
@@ -473,7 +473,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                     handleTapSquare(square, piece);
                   }
                 }}
-                className={`relative flex items-center justify-center focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#D4AF37] ${
+                className={`relative flex items-center justify-center focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#D4B4FF] ${
                   isCheckedKing ? `square-in-check ${animationsEnabled?'check-animated':''} ${status.isCheckmate?'square-mated':''}` : ''
                 } ${animationsEnabled ? 'transition-[filter] duration-150' : ''} ${
                   interactive && !disabled ? 'cursor-pointer hover:brightness-105' : 'cursor-default'
@@ -483,7 +483,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                   boxShadow: isCheckedKing ? undefined : boxShadow || undefined,
                 }}
               >
-                {dropSquare===square&&dragGhost&&<span className="pointer-events-none absolute inset-[3%] z-10 rounded-sm border-[3px]" style={{borderColor:isTarget?'#35C98A':'#D4AF37'}}/>}
+                {dropSquare===square&&dragGhost&&<span className="pointer-events-none absolute inset-[3%] z-10 rounded-sm border-[3px]" style={{borderColor:isTarget?'#35C98A':'#D4B4FF'}}/>}
                 {/* Last move tint */}
                 {isLast && !isCheckedKing && (
                   <span
@@ -519,17 +519,17 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
 
                 {/* Legal move target indicator */}
                 {isTarget && !isCaptureTarget && (
-                  <span className="pointer-events-none z-10 h-[28%] w-[28%] rounded-full bg-[#10141D]/40" />
+                  <span className="pointer-events-none z-10 h-[28%] w-[28%] rounded-full bg-[#120F1D]/40" />
                 )}
                 {isTarget && isCaptureTarget && (
-                  <span className="pointer-events-none absolute inset-[6%] z-10 rounded-full border-[3.5px] border-[#10141D]/50" />
+                  <span className="pointer-events-none absolute inset-[6%] z-10 rounded-full border-[3.5px] border-[#120F1D]/50" />
                 )}
 
                 {/* Subtle arrival ring on last move destination */}
                 {isKingArriving && (
                   <span
                     key={`ring-${fen}-${square}`}
-                    className={`capture-ring-flash pointer-events-none absolute inset-[8%] z-10 rounded-full border-2 ${moveFx.capturedGhost?'border-[#F2BF79]/90':'border-[#D4AF37]/50'}`}
+                    className={`capture-ring-flash pointer-events-none absolute inset-[8%] z-10 rounded-full border-2 ${moveFx.capturedGhost?'border-[#F2BF79]/90':'border-[#D4B4FF]/50'}`}
                   />
                 )}
 
@@ -575,7 +575,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
 
                 {/* Selection mode checkmark */}
                 {isMarked && (
-                  <span className="pointer-events-none absolute right-0.5 top-0.5 z-20 flex h-4 w-4 items-center justify-center rounded-full bg-[#35C98A] text-[10px] font-bold text-[#10141D]">
+                  <span className="pointer-events-none absolute right-0.5 top-0.5 z-20 flex h-4 w-4 items-center justify-center rounded-full bg-[#35C98A] text-[10px] font-bold text-[#120F1D]">
                     ✓
                   </span>
                 )}
@@ -651,12 +651,12 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
         {/* Promotion modal */}
         {pendingPromotion && (
           <div
-            className="absolute inset-0 z-40 flex items-center justify-center bg-[#10141D]/82 backdrop-blur-xs"
+            className="absolute inset-0 z-40 flex items-center justify-center bg-[#120F1D]/82 backdrop-blur-xs"
             onPointerDown={(e) => e.stopPropagation()}
             onPointerUp={(e) => e.stopPropagation()}
           >
-            <div className="mx-2 w-full max-w-[330px] rounded-xl border border-[#D4AF37]/40 bg-[#1B2332] p-3 shadow-2xl">
-              <p className="mb-3 text-center text-sm font-semibold text-[#E6EBF5]">
+            <div className="mx-2 w-full max-w-[330px] rounded-xl border border-[#D4B4FF]/40 bg-[#261F38] p-3 shadow-2xl">
+              <p className="mb-3 text-center text-sm font-semibold text-[#F6F1FF]">
                 Elige pieza para promocionar
               </p>
               <div className="grid grid-cols-4 gap-2">
@@ -669,19 +669,19 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                       setPendingPromotion(null);
                       onMove?.({from: p.from, to: p.to, promotion: type});
                     }}
-                    className="flex min-h-[64px] min-w-0 flex-col items-center justify-center rounded-lg border border-white/10 bg-[#151B27] p-1.5 transition hover:border-[#D4AF37]"
+                    className="flex min-h-[64px] min-w-0 flex-col items-center justify-center rounded-lg border border-white/10 bg-[#1C172C] p-1.5 transition hover:border-[#D4B4FF]"
                   >
                     <div className="h-9 w-9">
                       <ChessPiece type={type} color={pendingPromotion.color} />
                     </div>
-                    <span className="mt-1 text-[11px] font-medium text-[#E6EBF5]">{label}</span>
+                    <span className="mt-1 text-[11px] font-medium text-[#F6F1FF]">{label}</span>
                   </button>
                 ))}
               </div>
               <button
                 type="button"
                 onClick={() => setPendingPromotion(null)}
-                className="mt-2 min-h-[44px] w-full rounded-lg py-1.5 text-xs text-[#98A4BA] hover:text-white"
+                className="mt-2 min-h-[44px] w-full rounded-lg py-1.5 text-xs text-[#B8ADCA] hover:text-white"
               >
                 Cancelar
               </button>

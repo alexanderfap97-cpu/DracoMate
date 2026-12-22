@@ -140,32 +140,32 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
           animationsEnabled={false}
         />
         {editorHint && (
-          <p className="text-center text-xs text-[#D4AF37]" role="status">
+          <p className="text-center text-xs text-[#D4B4FF]" role="status">
             {editorHint}
           </p>
         )}
       </div>
 
-      <div className="min-w-0 space-y-4 overflow-hidden rounded-2xl border border-white/10 bg-[#1B2332] p-4 sm:p-5">
+      <div className="min-w-0 space-y-4 overflow-hidden rounded-2xl border border-white/10 bg-[#261F38] p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-base font-semibold text-[#E6EBF5]">Editor visual de posiciones</h3>
+          <h3 className="text-base font-semibold text-[#F6F1FF]">Editor visual de posiciones</h3>
           <button
             type="button"
             onClick={() => setTurn((t) => (t === 'w' ? 'b' : 'w'))}
-            className="min-h-[36px] shrink-0 whitespace-nowrap rounded-lg border border-white/15 bg-[#151B27] px-3 text-xs font-medium text-[#E6EBF5] hover:border-[#D4AF37]/50"
+            className="min-h-[36px] shrink-0 whitespace-nowrap rounded-lg border border-white/15 bg-[#1C172C] px-3 text-xs font-medium text-[#F6F1FF] hover:border-[#D4B4FF]/50"
           >
             Turno: {turn === 'w' ? 'Blancas' : 'Negras'}
           </button>
         </div>
 
-        <p className="text-xs text-[#98A4BA]">
+        <p className="text-xs text-[#B8ADCA]">
           Selecciona una pieza o la goma y toca cualquier casilla del tablero para editar la posición.
         </p>
 
         {/* Piece palettes */}
         {(['w', 'b'] as PieceColor[]).map((color) => (
           <div key={color} className="space-y-1.5">
-            <div className="text-[11px] font-medium text-[#98A4BA]">
+            <div className="text-[11px] font-medium text-[#B8ADCA]">
               {color === 'w' ? 'Piezas blancas' : 'Piezas negras'}
             </div>
             <div className="grid grid-cols-6 gap-1.5">
@@ -179,8 +179,8 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                     onClick={() => setTool({kind: 'piece', color, type})}
                     className={`flex aspect-square min-h-[44px] items-center justify-center rounded-lg border p-1.5 transition ${
                       selected
-                        ? 'border-[#D4AF37] bg-[#D4AF37]/20'
-                        : 'border-white/10 bg-[#151B27] hover:border-white/25'
+                        ? 'border-[#D4B4FF] bg-[#D4B4FF]/20'
+                        : 'border-white/10 bg-[#1C172C] hover:border-white/25'
                     }`}
                   >
                     <ChessPiece type={type} color={color} />
@@ -199,7 +199,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
             className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition ${
               tool.kind === 'erase'
                 ? 'border-[#EF4444] bg-[#EF4444]/15 text-red-200'
-                : 'border-white/10 bg-[#151B27] text-[#E6EBF5]'
+                : 'border-white/10 bg-[#1C172C] text-[#F6F1FF]'
             }`}
           >
             <Eraser className="h-3.5 w-3.5" />
@@ -211,7 +211,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
               setGrid(fenToEditableGrid(START_FEN));
               setTurn('w');
             }}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-white/10 bg-[#151B27] px-3 text-xs text-[#E6EBF5]"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-white/10 bg-[#1C172C] px-3 text-xs text-[#F6F1FF]"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Inicial
@@ -222,14 +222,14 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
               setGrid(fenToEditableGrid(EMPTY_FEN));
               setTurn('w');
             }}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-white/10 bg-[#151B27] px-3 text-xs text-[#E6EBF5]"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-white/10 bg-[#1C172C] px-3 text-xs text-[#F6F1FF]"
           >
             <Trash2 className="h-3.5 w-3.5" />
             Solo reyes
           </button>
         </div>
 
-        <div className="rounded-lg border border-white/8 bg-[#10141D] px-3 py-2 font-mono text-[11px] break-all text-[#98A4BA]">
+        <div className="rounded-lg border border-white/8 bg-[#120F1D] px-3 py-2 font-mono text-[11px] break-all text-[#B8ADCA]">
           {previewFen}
         </div>
 
@@ -241,7 +241,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
           type="button"
           disabled={!validInfo.ok}
           onClick={() => onApplyFen(previewFen)}
-          className="min-h-[46px] w-full rounded-xl bg-[#D4AF37] px-4 py-2.5 text-sm font-semibold leading-snug text-[#10141D] transition hover:bg-[#E8C95F] disabled:opacity-40"
+          className="min-h-[46px] w-full rounded-xl bg-[#D4B4FF] px-4 py-2.5 text-sm font-semibold leading-snug text-[#120F1D] transition hover:bg-[#E7D1FF] disabled:opacity-40"
         >
           Evaluar esta posición con Stockfish 19
         </button>

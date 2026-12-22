@@ -23,7 +23,7 @@ export const BotAvatar: React.FC<BotAvatarProps> = ({bot, size = 'md'}) => {
         alt={`Retrato de ${bot.name}`}
         referrerPolicy="no-referrer"
         onError={() => setImgFailed(true)}
-        className={`${SIZE_CLASSES[size]} shrink-0 object-cover border border-white/15 bg-[#10141D]`}
+        className={`${SIZE_CLASSES[size]} shrink-0 object-cover border border-white/15 bg-[#120F1D]`}
       />
     );
   }
@@ -35,7 +35,7 @@ export const BotAvatar: React.FC<BotAvatarProps> = ({bot, size = 'md'}) => {
       aria-label={`Emblema de ${bot.name}`}
       className={`${SIZE_CLASSES[size]} relative flex shrink-0 items-center justify-center overflow-hidden border border-white/15`}
       style={{
-        background: `radial-gradient(circle at 30% 25%, ${bot.accentColor}38, #10141D 78%)`,
+        background: `radial-gradient(circle at 30% 25%, ${bot.accentColor}38, #120F1D 78%)`,
       }}
     >
       <svg viewBox="0 0 48 48" className="h-[72%] w-[72%]" aria-hidden="true">
@@ -43,7 +43,7 @@ export const BotAvatar: React.FC<BotAvatarProps> = ({bot, size = 'md'}) => {
           <>
             <path
               d="M24 6L38 14V26C38 33.5 31.8 39.6 24 42C16.2 39.6 10 33.5 10 26V14L24 6Z"
-              fill="#151B27"
+              fill="#1C172C"
               stroke={bot.accentColor}
               strokeWidth="2.2"
             />
@@ -51,13 +51,13 @@ export const BotAvatar: React.FC<BotAvatarProps> = ({bot, size = 'md'}) => {
               d="M17 30H31V22L28 24V20H24V24L20 20V24L17 22V30Z"
               fill={bot.accentColor}
             />
-            <circle cx="24" cy="14" r="3" fill="#E6EBF5" fillOpacity="0.9" />
+            <circle cx="24" cy="14" r="3" fill="#F6F1FF" fillOpacity="0.9" />
           </>
         ) : (
           <>
             <path
               d="M24 6L38 13V25C38 32.8 31.7 39.4 24 42C16.3 39.4 10 32.8 10 25V13L24 6Z"
-              fill="#151B27"
+              fill="#1C172C"
               stroke={bot.accentColor}
               strokeWidth="2.2"
             />

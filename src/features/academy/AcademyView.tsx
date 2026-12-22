@@ -78,9 +78,9 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
 
     return (
       <div
-        className={`min-w-0 overflow-hidden rounded-2xl border bg-[#1B2332] p-3.5 transition duration-150 sm:p-5 ${
+        className={`min-w-0 overflow-hidden rounded-2xl border bg-[#261F38] p-3.5 transition duration-150 sm:p-5 ${
           isRecommended && !allUnitDone
-            ? 'border-[#D4AF37]/45 shadow-[0_10px_28px_-18px_rgba(212,175,55,0.35)]'
+            ? 'border-[#D4B4FF]/45 shadow-[0_10px_28px_-18px_rgba(212,175,55,0.35)]'
             : allUnitDone
               ? 'border-[#35C98A]/30'
               : 'border-white/8'
@@ -89,18 +89,18 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
         <div className="flex min-w-0 items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">
             <div
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl font-mono text-sm font-bold text-[#10141D] tabular-nums shadow-inner"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl font-mono text-sm font-bold text-[#120F1D] tabular-nums shadow-inner"
               style={{backgroundColor: unit.accentColor}}
             >
               {String(unit.order).padStart(2, '0')}
             </div>
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-x-2 text-xs text-[#98A4BA]">
+              <div className="flex flex-wrap items-center gap-x-2 text-xs text-[#B8ADCA]">
                 <span>Unidad {unit.order}</span>
                 <span aria-hidden="true">·</span>
                 <span
                   className={`font-mono tabular-nums ${
-                    allUnitDone ? 'text-[#35C98A]' : 'text-[#E6EBF5]'
+                    allUnitDone ? 'text-[#35C98A]' : 'text-[#F6F1FF]'
                   }`}
                 >
                   {unitDoneCount}/{unitLessons.length}
@@ -108,20 +108,20 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                 {isRecommended && !allUnitDone && (
                   <>
                     <span aria-hidden="true">·</span>
-                    <span className="font-medium text-[#D4AF37]">Recomendada</span>
+                    <span className="font-medium text-[#D4B4FF]">Recomendada</span>
                   </>
                 )}
               </div>
-              <h3 className="mt-0.5 text-base font-semibold leading-snug text-[#E6EBF5] sm:text-lg">
+              <h3 className="mt-0.5 text-base font-semibold leading-snug text-[#F6F1FF] sm:text-lg">
                 {unit.title}
               </h3>
-              <p className="mt-0.5 text-xs leading-relaxed text-[#98A4BA] sm:mt-1 sm:text-sm">
+              <p className="mt-0.5 text-xs leading-relaxed text-[#B8ADCA] sm:mt-1 sm:text-sm">
                 {unit.description}
               </p>
             </div>
           </div>
 
-          <div className="hidden shrink-0 items-center gap-2 text-xs text-[#98A4BA] sm:flex">
+          <div className="hidden shrink-0 items-center gap-2 text-xs text-[#B8ADCA] sm:flex">
             <img
               src={mentor.portraitUrl}
               alt={mentor.name}
@@ -133,7 +133,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
         </div>
 
         {unitLessons.length > 0 && (
-          <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-[#10141D] sm:mt-3.5">
+          <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-[#120F1D] sm:mt-3.5">
             <div
               className="h-full rounded-full transition-all duration-300 ease-out"
               style={{
@@ -158,14 +158,14 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                   className={`group flex min-h-[68px] w-full min-w-0 max-w-full items-center justify-between gap-3 overflow-hidden rounded-xl border p-3 text-left transition duration-150 sm:min-h-[76px] sm:p-3.5 sm:hover:-translate-y-0.5 ${
                     isDone
                       ? 'border-[#35C98A]/35 bg-[#35C98A]/8 hover:border-[#35C98A]/65'
-                      : 'border-white/10 bg-[#151B27] hover:border-[#D4AF37]/50 active:border-[#D4AF37]/60'
+                      : 'border-white/10 bg-[#1C172C] hover:border-[#D4B4FF]/50 active:border-[#D4B4FF]/60'
                   }`}
                 >
                   <div className="min-w-0 flex-1 overflow-hidden">
-                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-[#98A4BA] tabular-nums sm:text-xs">
+                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-[#B8ADCA] tabular-nums sm:text-xs">
                       <span>{lesson.exercises.length} ejercicios</span>
                       <span aria-hidden="true">·</span>
-                      <span className="font-mono text-[#D4AF37]">+{lesson.xpReward} XP</span>
+                      <span className="font-mono text-[#D4B4FF]">+{lesson.xpReward} XP</span>
                       {isDone && prog?.bestAccuracy ? (
                         <>
                           <span aria-hidden="true">·</span>
@@ -173,7 +173,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                         </>
                       ) : null}
                     </div>
-                    <div className="mt-0.5 break-words text-sm font-semibold leading-snug text-[#E6EBF5] sm:mt-1">
+                    <div className="mt-0.5 break-words text-sm font-semibold leading-snug text-[#F6F1FF] sm:mt-1">
                       {lesson.title}
                     </div>
                     <div className="mt-0.5 text-xs leading-relaxed text-[#B0BBD0]">
@@ -184,7 +184,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                     className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition duration-150 ${
                       isDone
                         ? 'bg-[#35C98A]/20 text-[#35C98A]'
-                        : 'bg-[#D4AF37]/15 text-[#D4AF37] group-hover:bg-[#D4AF37] group-hover:text-[#10141D]'
+                        : 'bg-[#D4B4FF]/15 text-[#D4B4FF] group-hover:bg-[#D4B4FF] group-hover:text-[#120F1D]'
                     }`}
                   >
                     {isDone ? (
@@ -205,7 +205,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
   return (
     <div className="mx-auto w-full min-w-0 max-w-[1320px] space-y-4 overflow-x-clip px-3 py-3 sm:space-y-6 sm:px-6 lg:py-6">
       {/* Compact Game-First Hero Banner */}
-      <section className="relative min-w-0 overflow-hidden rounded-2xl border border-[#D4AF37]/25 bg-[#1B2332] shadow-[0_16px_44px_-22px_rgba(0,0,0,0.85)]">
+      <section className="relative min-w-0 overflow-hidden rounded-2xl border border-[#D4B4FF]/25 bg-[#261F38] shadow-[0_16px_44px_-22px_rgba(0,0,0,0.85)]">
         {/* Mobile ambient art backdrop so hero stays compact */}
         <img
           src="/art/academy_hero_banner_1797614811214.webp"
@@ -216,35 +216,35 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#1B2332]/95 via-[#1B2332]/82 to-[#1B2332]/72 lg:hidden"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#261F38]/95 via-[#261F38]/82 to-[#261F38]/72 lg:hidden"
         />
 
         <div className="grid min-w-0 grid-cols-1 lg:grid-cols-[1.28fr_0.92fr] lg:items-stretch">
           <div className="relative z-10 flex min-w-0 flex-col justify-between p-4 sm:p-6 lg:p-7">
             <div>
               <div className="flex items-center justify-between gap-2">
-                <p className="truncate text-xs font-medium tracking-wide text-[#D4AF37]">
-                  {rank.current.name} · Nivel {profile.estimatedEloBand}
+                <p className="truncate text-xs font-medium tracking-wide text-[#D4B4FF]">
+                  {rank.current.name} · {profile.placementCompleted?'Nivel estimado '+profile.estimatedEloBand:'Lecciones libres'}
                 </p>
-                <span className="shrink-0 font-mono text-xs tabular-nums text-[#E6EBF5] lg:hidden">
+                <span className="shrink-0 font-mono text-xs tabular-nums text-[#F6F1FF] lg:hidden">
                   {completedCount}/{PUBLISHED_LESSONS.length}
                 </span>
               </div>
-              <h1 className="font-display-serif mt-1.5 text-xl font-bold leading-tight text-[#E6EBF5] sm:mt-2 sm:text-3xl lg:text-[2.05rem]">
+              <h1 className="font-display-serif mt-1.5 text-xl font-bold leading-tight text-[#F6F1FF] sm:mt-2 sm:text-3xl lg:text-[2.05rem]">
                 Domina el tablero. Despierta al dragón.
               </h1>
-              <p className="mt-2 hidden max-w-xl text-sm leading-relaxed text-[#98A4BA] lg:block">
+              <p className="mt-2 hidden max-w-xl text-sm leading-relaxed text-[#B8ADCA] lg:block">
                 Activa tus piezas, detecta amenazas y calcula la respuesta rival.{' '}
-                <span className="font-mono text-[#E6EBF5] tabular-nums">
+                <span className="font-mono text-[#F6F1FF] tabular-nums">
                   {completedCount}/{PUBLISHED_LESSONS.length}
                 </span>{' '}
                 lecciones completadas ({overallPct}%).
               </p>
-              <p className="mt-3 text-sm leading-snug text-[#E6EBF5]"><span className="text-[#98A4BA]">Siguiente: </span>{nextLessonTarget.title}</p>
+              <p className="mt-3 text-sm leading-snug text-[#F6F1FF]"><span className="text-[#B8ADCA]">Siguiente: </span>{nextLessonTarget.title}</p>
               <div className="mt-2.5 max-w-sm lg:mt-3">
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#10141D]">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#120F1D]">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-[#D4AF37] to-[#E8C95F] transition-all duration-300 ease-out"
+                    className="h-full rounded-full bg-gradient-to-r from-[#D4B4FF] to-[#E7D1FF] transition-all duration-300 ease-out"
                     style={{width: `${overallPct}%`}}
                   />
                 </div>
@@ -259,7 +259,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                     ? onStartLesson(resumeTarget, activeLesson.exerciseIndex)
                     : onStartLesson(nextLessonTarget)
                 }
-                className="inline-flex min-h-[46px] min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-[#D4AF37] px-4 text-sm font-semibold text-[#10141D] shadow-sm transition duration-150 hover:bg-[#E8C95F] active:scale-[0.99] lg:flex-none lg:px-5"
+                className="inline-flex min-h-[46px] min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-[#D4B4FF] px-4 text-sm font-semibold text-[#120F1D] shadow-sm transition duration-150 hover:bg-[#E7D1FF] active:scale-[0.99] lg:flex-none lg:px-5"
               >
                 <Play className="h-4 w-4 shrink-0" />
                 <span className="whitespace-nowrap">
@@ -275,23 +275,23 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                 type="button"
                 onClick={onOpenPlacement}
                 aria-label="Evaluación de nivel"
-                className="inline-flex min-h-[46px] shrink-0 items-center justify-center gap-2 rounded-xl border border-white/15 bg-[#151B27]/90 px-2.5 text-xs font-medium sm:px-3.5 sm:text-sm text-[#E6EBF5] transition duration-150 hover:border-[#D4AF37]/45 active:scale-[0.99] lg:px-4"
+                className="inline-flex min-h-[46px] shrink-0 items-center justify-center gap-2 rounded-xl border border-white/15 bg-[#1C172C]/90 px-2.5 text-xs font-medium sm:px-3.5 sm:text-sm text-[#F6F1FF] transition duration-150 hover:border-[#D4B4FF]/45 active:scale-[0.99] lg:px-4"
               >
-                <Compass className="h-4 w-4 shrink-0 text-[#D4AF37]" />
+                <Compass className="h-4 w-4 shrink-0 text-[#D4B4FF]" />
                 <span className="inline">Evaluación</span>
               </button>
             </div>
 
             {/* Quiet numeric strip (desktop only — mobile header already shows streak & XP) */}
-            <div className="mt-5 hidden flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/8 pt-4 text-xs text-[#98A4BA] lg:flex">
+            <div className="mt-5 hidden flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/8 pt-4 text-xs text-[#B8ADCA] lg:flex">
               <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
-                <Flame className="h-3.5 w-3.5 text-[#D4AF37]" />
+                <Flame className="h-3.5 w-3.5 text-[#D4B4FF]" />
                 {profile.streakDays === 1
                   ? '1 día de racha'
                   : `${profile.streakDays} días de racha`}
               </span>
               <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
-                <Sparkles className="h-3.5 w-3.5 text-[#B497EE]" />
+                <Sparkles className="h-3.5 w-3.5 text-[#CCADFF]" />
                 {profile.xp} XP
               </span>
               <span className="font-mono tabular-nums">
@@ -307,33 +307,33 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
               referrerPolicy="no-referrer"
               className="h-full w-full object-cover object-center"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#1B2332] via-[#1B2332]/20 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#261F38] via-[#261F38]/20 to-transparent" />
           </div>
         </div>
       </section>
 
-      <StudyPlan skillStats={skillStats} reviewQueue={reviewQueue} onStart={onStartTraining}/>
+      {!profile.route28&&<StudyPlan skillStats={skillStats} reviewQueue={reviewQueue} onStart={onStartTraining}/>}
       {/* Mobile-first Focused Unit Selector — all 12 units visible with zero scrollbar */}
       <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_280px] 2xl:grid-cols-[minmax(0,1fr)_300px]">
       <section aria-label="Camino de aprendizaje" className="min-w-0 space-y-3">
         <div className="flex items-center justify-between gap-3 border-b border-white/8 pb-2">
           <div className="flex min-w-0 items-baseline gap-2">
-            <h2 className="font-display-serif text-lg font-bold tracking-tight text-[#E6EBF5] sm:text-xl">
+            <h2 className="font-display-serif text-lg font-bold tracking-tight text-[#F6F1FF] sm:text-xl">
               Etapas
             </h2>
-            <span className="font-mono text-xs tabular-nums text-[#98A4BA] lg:hidden">
+            <span className="font-mono text-xs tabular-nums text-[#B8ADCA] lg:hidden">
               {selectedUnit.order}/{CURRICULUM_UNITS.length}
             </span>
           </div>
           <button
             type="button"
             onClick={() => setShowAllMap((v) => !v)}
-            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-[#D4AF37] transition hover:bg-[#D4AF37]/10 lg:hidden"
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-[#D4B4FF] transition hover:bg-[#D4B4FF]/10 lg:hidden"
           >
             <LayoutGrid className="h-3.5 w-3.5" />
             <span>{showAllMap ? 'Vista enfocada' : 'Ver todas'}</span>
           </button>
-          <span className="hidden text-xs tabular-nums text-[#98A4BA] lg:inline">
+          <span className="hidden text-xs tabular-nums text-[#B8ADCA] lg:inline">
             {CURRICULUM_UNITS.length} unidades · {PUBLISHED_LESSONS.length} lecciones
           </span>
         </div>
@@ -343,7 +343,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
           <div
             role="tablist"
             aria-label="Selector de etapas"
-            className="grid grid-cols-6 gap-1 rounded-xl border border-white/8 bg-[#151B27] p-1"
+            className="grid grid-cols-6 gap-1 rounded-xl border border-white/8 bg-[#1C172C] p-1"
           >
             {CURRICULUM_UNITS.map((unit) => {
               const unitLessons = PUBLISHED_LESSONS.filter((l) => l.unitId === unit.id);
@@ -363,10 +363,10 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                   onClick={() => setSelectedUnitId(unit.id)}
                   className={`relative flex min-h-[44px] flex-col items-center justify-center overflow-hidden rounded-lg font-mono text-xs font-semibold tabular-nums transition duration-150 active:scale-95 ${
                     isSelected
-                      ? 'bg-[#D4AF37] text-[#10141D] shadow-sm'
+                      ? 'bg-[#D4B4FF] text-[#120F1D] shadow-sm'
                       : allDone
                         ? 'bg-[#35C98A]/14 text-[#35C98A] hover:bg-[#35C98A]/22'
-                        : 'text-[#98A4BA] hover:bg-white/5 hover:text-[#E6EBF5]'
+                        : 'text-[#B8ADCA] hover:bg-white/5 hover:text-[#F6F1FF]'
                   }`}
                 >
                   <span className="leading-none">{String(unit.order).padStart(2, '0')}</span>
@@ -394,7 +394,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
               onClick={() =>
                 setSelectedUnitId(CURRICULUM_UNITS[Math.max(0, selectedUnitIdx - 1)].id)
               }
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1 rounded-xl border border-white/8 bg-[#151B27] px-3 text-xs font-medium text-[#E6EBF5] transition hover:border-white/20 disabled:opacity-35"
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1 rounded-xl border border-white/8 bg-[#1C172C] px-3 text-xs font-medium text-[#F6F1FF] transition hover:border-white/20 disabled:opacity-35"
             >
               <ChevronLeft className="h-4 w-4 shrink-0" />
               <span>Anterior</span>
@@ -407,7 +407,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                   CURRICULUM_UNITS[Math.min(CURRICULUM_UNITS.length - 1, selectedUnitIdx + 1)].id,
                 )
               }
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1 rounded-xl border border-white/8 bg-[#151B27] px-3 text-xs font-medium text-[#E6EBF5] transition hover:border-white/20 disabled:opacity-35"
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1 rounded-xl border border-white/8 bg-[#1C172C] px-3 text-xs font-medium text-[#F6F1FF] transition hover:border-white/20 disabled:opacity-35"
             >
               <span>Siguiente</span>
               <ChevronRight className="h-4 w-4 shrink-0" />
@@ -423,7 +423,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
         >
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute bottom-8 left-[15px] top-8 hidden w-px bg-gradient-to-b from-[#D4AF37]/50 via-[#7853BA]/35 to-[#35C98A]/35 sm:block"
+            className="pointer-events-none absolute bottom-8 left-[15px] top-8 hidden w-px bg-gradient-to-b from-[#D4B4FF]/50 via-[#9771D3]/35 to-[#35C98A]/35 sm:block"
           />
 
           {CURRICULUM_UNITS.map((unit) => {
@@ -441,8 +441,8 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                     allUnitDone
                       ? 'border-[#35C98A] bg-[#35C98A]'
                       : isRecommended
-                        ? 'border-[#D4AF37] bg-[#10141D]'
-                        : 'border-white/25 bg-[#10141D]'
+                        ? 'border-[#D4B4FF] bg-[#120F1D]'
+                        : 'border-white/25 bg-[#120F1D]'
                   }`}
                 />
                 {renderUnitCard(unit)}
@@ -452,17 +452,17 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
         </div>
       </section>
       <aside className="hidden min-w-0 self-start xl:block xl:sticky xl:top-5">
-        <div className="rounded-2xl border border-white/10 bg-[#151B27] p-4">
+        <div className="rounded-2xl border border-white/10 bg-[#1C172C] p-4">
           <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
             <h2 className="font-sans text-base font-semibold">Mapa de la academia</h2>
-            <Compass className="h-5 w-5 text-[#D4AF37]" />
+            <Compass className="h-5 w-5 text-[#D4B4FF]" />
           </div>
           <nav aria-label="Acceso directo a unidades" className="mt-2 space-y-1">
             {CURRICULUM_UNITS.map(unit=>{
               const lessons=PUBLISHED_LESSONS.filter(l=>l.unitId===unit.id);
               const completed=lessons.filter(l=>lessonProgressMap.get(l.id)?.status==='completed').length;
               const current=nextLessonTarget.unitId===unit.id;
-              return <button key={unit.id} onClick={()=>document.getElementById(`map-${unit.id}`)?.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})} className={`flex min-h-[42px] w-full items-center gap-2.5 rounded-lg px-2 text-left text-xs hover:bg-white/5 ${current?'bg-[#D4AF37]/10 text-[#D4AF37]':'text-[#B0BBD0]'}`}>
+              return <button key={unit.id} onClick={()=>document.getElementById(`map-${unit.id}`)?.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})} className={`flex min-h-[42px] w-full items-center gap-2.5 rounded-lg px-2 text-left text-xs hover:bg-white/5 ${current?'bg-[#D4B4FF]/10 text-[#D4B4FF]':'text-[#B0BBD0]'}`}>
                 <span className="font-mono font-semibold tabular-nums" style={{color:unit.accentColor}}>{String(unit.order).padStart(2,'0')}</span>
                 <span className="flex-1 leading-snug">{unit.title}</span>
                 <span className="font-mono tabular-nums">{completed}/{lessons.length}</span>

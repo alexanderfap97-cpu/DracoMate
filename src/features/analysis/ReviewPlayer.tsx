@@ -12,7 +12,7 @@ export interface Playback {
   running: boolean;
 }
 const controls =
-  'inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-white/15 text-sm text-[#E6EBF5] disabled:opacity-35 hover:bg-white/10';
+  'inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-white/15 text-sm text-[#F6F1FF] disabled:opacity-35 hover:bg-white/10';
 const branchNames = {
   played: 'Jugada real',
   best: 'Mejor opción',
@@ -44,7 +44,7 @@ function BranchButtons({
             className={
               'flex only:col-span-2 min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border px-1.5 py-1 text-xs font-semibold ' +
               (selected || (!active && key === 'played')
-                ? 'border-[#D4AF37]/60 bg-[#D4AF37]/10 text-[#F3D875]'
+                ? 'border-[#D4B4FF]/60 bg-[#D4B4FF]/10 text-[#F3D875]'
                 : 'border-[#35C98A]/40 bg-[#35C98A]/5 text-[#83DFBC]')
             }
           >
@@ -163,7 +163,7 @@ export function ReviewPlayer({
   return (
     <section
       aria-label="Reproducción guiada"
-      className="space-y-2 rounded-xl border border-[#D4AF37]/30 bg-[#1B2332] p-2.5"
+      className="space-y-2 rounded-xl border border-[#D4B4FF]/30 bg-[#261F38] p-2.5"
     >
       <div className="flex items-center gap-1.5">
         <button className={controls} disabled={!index} onClick={() => go(index - 1)} aria-label="Paso anterior">
@@ -208,7 +208,7 @@ export function ReviewPlayer({
             aria-current={i + 1 === index ? 'step' : undefined}
             className={
               controls +
-              ' shrink-0 px-2 font-mono text-xs aria-[current=step]:bg-[#D4AF37] aria-[current=step]:text-[#10141D]'
+              ' shrink-0 px-2 font-mono text-xs aria-[current=step]:bg-[#D4B4FF] aria-[current=step]:text-[#120F1D]'
             }
             onClick={() => go(i + 1)}
           >
@@ -220,7 +220,7 @@ export function ReviewPlayer({
         <button className="min-h-10 text-[#D6CDF5]" onClick={explore}>
           Probar otra jugada
         </button>
-        <button className="min-h-10 text-[#D4AF37]" onClick={close}>
+        <button className="min-h-10 text-[#D4B4FF]" onClick={close}>
           Volver a la partida
         </button>
       </div>

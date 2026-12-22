@@ -14,12 +14,12 @@ interface MentorCardProps {
 const MOOD_META: Record<MentorMood, {label: string; colorClass: string; icon: React.ReactNode}> = {
   neutral: {
     label: 'Guía',
-    colorClass: 'text-[#D4AF37]',
+    colorClass: 'text-[#D4B4FF]',
     icon: <HelpCircle className="h-3.5 w-3.5" />,
   },
   thinking: {
     label: 'Observa',
-    colorClass: 'text-[#B497EE]',
+    colorClass: 'text-[#CCADFF]',
     icon: <HelpCircle className="h-3.5 w-3.5" />,
   },
   happy: {
@@ -51,13 +51,13 @@ export const MentorCard: React.FC<MentorCardProps> = ({
 
   return (
     <div
-      className={`rounded-xl border border-white/10 bg-[#1B2332] ${
+      className={`rounded-xl border border-white/10 bg-[#261F38] ${
         compact ? 'p-2.5' : 'p-4'
       }`}
     >
       <div className={`flex items-start ${compact ? 'gap-2.5' : 'gap-3'}`}>
         <div
-          className={`relative shrink-0 overflow-hidden rounded-lg border border-white/15 bg-[#10141D] ${
+          className={`relative shrink-0 overflow-hidden rounded-lg border border-white/15 bg-[#120F1D] ${
             compact ? 'h-9 w-9' : 'h-14 w-14 rounded-xl'
           }`}
         >
@@ -70,10 +70,10 @@ export const MentorCard: React.FC<MentorCardProps> = ({
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-            <span className={`${compact ? 'text-xs' : 'text-sm'} font-semibold text-[#E6EBF5]`}>
+            <span className={`${compact ? 'text-xs' : 'text-sm'} font-semibold text-[#F6F1FF]`}>
               {mentor.name}
             </span>
-            <span className="text-xs text-[#98A4BA]" aria-hidden="true">
+            <span className="text-xs text-[#B8ADCA]" aria-hidden="true">
               ·
             </span>
             <span
@@ -90,7 +90,7 @@ export const MentorCard: React.FC<MentorCardProps> = ({
               compact
                 ? 'mt-0.5 text-[13px] leading-snug'
                 : 'mt-1 text-sm leading-relaxed'
-            } text-[#E6EBF5]/95`}
+            } text-[#F6F1FF]/95`}
           >
             {message}
           </p>
@@ -100,9 +100,9 @@ export const MentorCard: React.FC<MentorCardProps> = ({
                 compact
                   ? 'mt-1.5 border-t border-white/8 pt-1.5 text-[11px] leading-snug'
                   : 'mt-2 border-t border-white/8 pt-2 text-xs'
-              } text-[#D4AF37]`}
+              } text-[#D4B4FF]`}
             >
-              Principio: <span className="text-[#E6EBF5]/85">{principle}</span>
+              Principio: <span className="text-[#F6F1FF]/85">{principle}</span>
             </p>
           )}
         </div>

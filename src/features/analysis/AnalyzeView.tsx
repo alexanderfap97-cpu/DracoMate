@@ -78,13 +78,13 @@ function StrategicReview({move}: {move: AnalyzedMove}) {
   );
   if (!comparison.facts.length && !comparison.alternative?.facts.length) return null;
   return (
-    <details className="mt-3 rounded-xl border border-[#7853BA]/35 bg-[#151B27] p-3">
+    <details className="mt-3 rounded-xl border border-[#9771D3]/35 bg-[#1C172C] p-3">
       <summary className="cursor-pointer text-sm font-semibold text-[#D6CDF5]">
         Laboratorio estratégico · compara las jugadas
       </summary>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
-        <div className="rounded-lg bg-[#1B2332] p-2">
-          <h4 className="mb-1 text-xs font-semibold text-[#E6EBF5]">Jugada real · {formatSanEs(move.san)}</h4>
+        <div className="rounded-lg bg-[#261F38] p-2">
+          <h4 className="mb-1 text-xs font-semibold text-[#F6F1FF]">Jugada real · {formatSanEs(move.san)}</h4>
           <ul className="space-y-1.5 text-xs leading-relaxed text-[#C8D1E0]">
             {comparison.facts.length ? (
               comparison.facts.map((f) => <li key={f}>{f}</li>)
@@ -94,7 +94,7 @@ function StrategicReview({move}: {move: AnalyzedMove}) {
           </ul>
         </div>
         {comparison.alternative && (
-          <div className="rounded-lg border border-[#35C98A]/25 bg-[#1B2332] p-2">
+          <div className="rounded-lg border border-[#35C98A]/25 bg-[#261F38] p-2">
             <h4 className="mb-1 text-xs font-semibold text-[#35C98A]">
               Alternativa: {comparison.alternative.san}
             </h4>
@@ -108,7 +108,7 @@ function StrategicReview({move}: {move: AnalyzedMove}) {
           </div>
         )}
       </div>
-      <p className="mt-2 text-xs text-[#98A4BA]">
+      <p className="mt-2 text-xs text-[#B8ADCA]">
         Compara centro, actividad, estructura y seguridad. Son hechos del tablero, no una explicación completa del
         cálculo de Stockfish. Reproduce la variante para comprobar las consecuencias.
       </p>
@@ -664,13 +664,13 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
     <div className="mx-auto w-full min-w-0 max-w-[1320px] space-y-4 overflow-x-clip px-3 py-3.5 sm:space-y-5 sm:px-6 lg:py-6">
       <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="sr-only sm:not-sr-only min-w-0">
-          <h1 className="font-display-serif text-2xl font-bold text-[#E6EBF5]">Analizar</h1>
-          <p className="mt-1 text-sm text-[#98A4BA]">
+          <h1 className="font-display-serif text-2xl font-bold text-[#F6F1FF]">Analizar</h1>
+          <p className="mt-1 text-sm text-[#B8ADCA]">
             Revisa tus partidas, explora variantes y evalúa cualquier posición.
           </p>
         </div>
 
-        <div className="grid w-full grid-cols-4 gap-1 rounded-xl bg-[#1B2332] p-1 sm:inline-flex sm:w-auto sm:items-center">
+        <div className="grid w-full grid-cols-4 gap-1 rounded-xl bg-[#261F38] p-1 sm:inline-flex sm:w-auto sm:items-center">
           {(
             [
               ['history', 'Partidas'],
@@ -692,7 +692,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                 setLiveEvalText(null);
               }}
               className={`inline-flex min-h-[40px] min-w-0 items-center justify-center whitespace-nowrap rounded-lg px-1.5 text-[11px] font-semibold transition sm:px-3 sm:text-xs ${
-                subMode === key ? 'bg-[#D4AF37] text-[#10141D]' : 'text-[#98A4BA] hover:text-white'
+                subMode === key ? 'bg-[#D4B4FF] text-[#120F1D]' : 'text-[#B8ADCA] hover:text-white'
               }`}
             >
               {key === 'editor' && <Pencil className="mr-1 hidden h-3 w-3 shrink-0 sm:inline" />}
@@ -703,20 +703,20 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
       </div>
 
       {subMode === 'pgn' && (
-        <div className="max-w-2xl rounded-2xl border border-white/10 bg-[#1B2332] p-5">
-          <h2 className="text-base font-semibold text-[#E6EBF5]">Importar partida en PGN</h2>
+        <div className="max-w-2xl rounded-2xl border border-white/10 bg-[#261F38] p-5">
+          <h2 className="text-base font-semibold text-[#F6F1FF]">Importar partida en PGN</h2>
           <textarea
             value={pgnInput}
             onChange={(e) => setPgnInput(e.target.value)}
             rows={6}
             placeholder="1. e4 e5 2. ♘ Cf3 ♘ Cc6 3. ♗ Ac4 ♗ Ac5 ..."
-            className="mt-3 w-full rounded-xl border border-white/15 bg-[#151B27] p-3 font-mono text-xs text-[#E6EBF5] placeholder:text-[#98A4BA]/60"
+            className="mt-3 w-full rounded-xl border border-white/15 bg-[#1C172C] p-3 font-mono text-xs text-[#F6F1FF] placeholder:text-[#B8ADCA]/60"
           />
           {pgnError && <p className="mt-2 text-xs text-[#EF4444]">{pgnError}</p>}
           <button
             type="button"
             onClick={handleImportPgn}
-            className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#D4AF37] px-5 text-sm font-semibold text-[#10141D]"
+            className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#D4B4FF] px-5 text-sm font-semibold text-[#120F1D]"
           >
             <Upload className="h-4 w-4" />
             Validar e importar PGN
@@ -767,13 +767,13 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
             </div>
           </div>
 
-          <div className="min-w-0 space-y-3 overflow-hidden rounded-2xl border border-white/10 bg-[#1B2332] p-4 sm:p-5">
-            <h2 className="text-base font-semibold text-[#E6EBF5]">Visor de posición (FEN)</h2>
+          <div className="min-w-0 space-y-3 overflow-hidden rounded-2xl border border-white/10 bg-[#261F38] p-4 sm:p-5">
+            <h2 className="text-base font-semibold text-[#F6F1FF]">Visor de posición (FEN)</h2>
             <input
               type="text"
               value={fenInput}
               onChange={(e) => setFenInput(e.target.value)}
-              className="w-full rounded-lg border border-white/15 bg-[#151B27] px-3 py-2 font-mono text-xs text-[#E6EBF5]"
+              className="w-full rounded-lg border border-white/15 bg-[#1C172C] px-3 py-2 font-mono text-xs text-[#F6F1FF]"
             />
             {fenError && <p className="text-xs text-[#EF4444]">{fenError}</p>}
             <div className="flex flex-wrap gap-2">
@@ -791,7 +791,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                   setLiveEvalMate(null);
                   setLiveEvalText(null);
                 }}
-                className="min-h-[42px] rounded-lg bg-[#D4AF37] px-4 text-xs font-semibold text-[#10141D]"
+                className="min-h-[42px] rounded-lg bg-[#D4B4FF] px-4 text-xs font-semibold text-[#120F1D]"
               >
                 Cargar posición
               </button>
@@ -810,7 +810,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
               </button>
             </div>
             {liveEvalText && (
-              <p className="font-mono text-sm text-[#D4AF37] tabular-nums">
+              <p className="font-mono text-sm text-[#D4B4FF] tabular-nums">
                 Evaluación real (blancas): {liveEvalText}
               </p>
             )}
@@ -851,16 +851,16 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
             </div>
 
             {correction && (
-              <div role="status" className="rounded-xl border border-[#7853BA]/40 bg-[#1B2332] p-3 text-sm">
+              <div role="status" className="rounded-xl border border-[#9771D3]/40 bg-[#261F38] p-3 text-sm">
                 <p className="font-semibold text-[#D6CDF5]">
                   {correctionFeedback ?? 'Corrige tu decisión: mueve una pieza sin mirar la solución.'}
                 </p>
-                <p className="mt-1 text-xs text-[#98A4BA]">
+                <p className="mt-1 text-xs text-[#B8ADCA]">
                   {SKILL_PROMPTS[correction.learningSkill ?? criticalSkill(correction)]}
                 </p>
                 {correctionFeedback && (
                   <button
-                    className="mt-2 min-h-[44px] rounded-lg bg-[#D4AF37] px-3 font-semibold text-[#10141D]"
+                    className="mt-2 min-h-[44px] rounded-lg bg-[#D4B4FF] px-3 font-semibold text-[#120F1D]"
                     onClick={() => startCorrection(correction)}
                   >
                     Intentar de nuevo
@@ -884,7 +884,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                       type="button"
                       onClick={() => jumpToPly(0)}
                       aria-label="Inicio"
-                      className="inline-flex min-h-[44px] min-w-[36px] items-center justify-center rounded-lg border border-white/10 bg-[#1B2332] text-[#E6EBF5] transition hover:border-white/25"
+                      className="inline-flex min-h-[44px] min-w-[36px] items-center justify-center rounded-lg border border-white/10 bg-[#261F38] text-[#F6F1FF] transition hover:border-white/25"
                     >
                       <ChevronsLeft className="h-4 w-4" />
                     </button>
@@ -892,18 +892,18 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                       type="button"
                       onClick={() => jumpToPly(Math.max(0, ply - 1))}
                       aria-label="Anterior"
-                      className="inline-flex min-h-[44px] min-w-[36px] items-center justify-center rounded-lg border border-white/10 bg-[#1B2332] text-[#E6EBF5] transition hover:border-white/25"
+                      className="inline-flex min-h-[44px] min-w-[36px] items-center justify-center rounded-lg border border-white/10 bg-[#261F38] text-[#F6F1FF] transition hover:border-white/25"
                     >
                       <ChevronLeft className="h-4 w-4" />
                     </button>
-                    <span className="min-w-[52px] text-center font-mono text-xs tabular-nums text-[#98A4BA]">
+                    <span className="min-w-[52px] text-center font-mono text-xs tabular-nums text-[#B8ADCA]">
                       {ply}/{parsedGame.fens.length - 1}
                     </span>
                     <button
                       type="button"
                       onClick={() => jumpToPly(Math.min(parsedGame.fens.length - 1, ply + 1))}
                       aria-label="Siguiente"
-                      className="inline-flex min-h-[44px] min-w-[36px] items-center justify-center rounded-lg border border-white/10 bg-[#1B2332] text-[#E6EBF5] transition hover:border-white/25"
+                      className="inline-flex min-h-[44px] min-w-[36px] items-center justify-center rounded-lg border border-white/10 bg-[#261F38] text-[#F6F1FF] transition hover:border-white/25"
                     >
                       <ChevronRight className="h-4 w-4" />
                     </button>
@@ -911,7 +911,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                       type="button"
                       onClick={() => jumpToPly(parsedGame.fens.length - 1)}
                       aria-label="Final"
-                      className="inline-flex min-h-[44px] min-w-[36px] items-center justify-center rounded-lg border border-white/10 bg-[#1B2332] text-[#E6EBF5] transition hover:border-white/25"
+                      className="inline-flex min-h-[44px] min-w-[36px] items-center justify-center rounded-lg border border-white/10 bg-[#261F38] text-[#F6F1FF] transition hover:border-white/25"
                     >
                       <ChevronsRight className="h-4 w-4" />
                     </button>
@@ -922,7 +922,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                       type="button"
                       onClick={() => setOrientation((o) => (o === 'w' ? 'b' : 'w'))}
                       aria-label="Girar tablero"
-                      className="inline-flex min-h-[44px] min-w-[40px] items-center justify-center rounded-lg border border-white/10 bg-[#1B2332] text-[#E6EBF5] transition hover:border-white/25"
+                      className="inline-flex min-h-[44px] min-w-[40px] items-center justify-center rounded-lg border border-white/10 bg-[#261F38] text-[#F6F1FF] transition hover:border-white/25"
                     >
                       <RotateCw className="h-4 w-4" />
                     </button>
@@ -941,8 +941,8 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                       aria-label={variationMode ? 'Volver a la partida' : 'Explorar variante'}
                       className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition ${
                         variationMode
-                          ? 'border-[#7853BA] bg-[#7853BA]/20 text-[#E6EBF5]'
-                          : 'border-white/10 bg-[#1B2332] text-[#98A4BA] hover:text-white'
+                          ? 'border-[#9771D3] bg-[#9771D3]/20 text-[#F6F1FF]'
+                          : 'border-white/10 bg-[#261F38] text-[#B8ADCA] hover:text-white'
                       }`}
                     >
                       {variationMode ? (
@@ -957,25 +957,25 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
               </>
             )}
             {variationMode && !correction && (
-              <div className="rounded-xl border border-[#7853BA]/35 bg-[#7853BA]/10 px-3 py-2 text-xs text-[#E6EBF5]">
+              <div className="rounded-xl border border-[#9771D3]/35 bg-[#9771D3]/10 px-3 py-2 text-xs text-[#F6F1FF]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span>Variante libre · mueve cualquier pieza.</span>
                   <button
                     type="button"
                     onClick={() => handleAnalyzeSinglePosition(currentFen)}
                     disabled={analyzing}
-                    className="shrink-0 font-semibold text-[#D4AF37] hover:underline"
+                    className="shrink-0 font-semibold text-[#D4B4FF] hover:underline"
                   >
                     Evaluar
                   </button>
                 </div>
                 {variationMoves.length > 0 && (
-                  <p className="mt-1 font-mono text-[11px] text-[#B497EE]">
+                  <p className="mt-1 font-mono text-[11px] text-[#CCADFF]">
                     {variationMoves.map((m) => formatSanEs(m)).join(' ')}
                   </p>
                 )}
                 {liveEvalText && (
-                  <p className="mt-1 font-mono text-[11px] tabular-nums text-[#D4AF37]">
+                  <p className="mt-1 font-mono text-[11px] tabular-nums text-[#D4B4FF]">
                     Evaluación: {liveEvalText}
                   </p>
                 )}
@@ -986,22 +986,22 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
           <div className="min-w-0 space-y-4">
             {/* Game selector */}
             {games.length === 0 ? (
-              <div className="rounded-xl border border-white/10 bg-[#1B2332] p-5">
-                <p className="text-sm text-[#E6EBF5]">
+              <div className="rounded-xl border border-white/10 bg-[#261F38] p-5">
+                <p className="text-sm text-[#F6F1FF]">
                   Todavía no hay partidas guardadas. Juega una partida, importa un PGN o arma una posición.
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={() => setSubMode('pgn')}
-                    className="min-h-[40px] rounded-lg bg-[#D4AF37] px-4 text-xs font-semibold text-[#10141D]"
+                    className="min-h-[40px] rounded-lg bg-[#D4B4FF] px-4 text-xs font-semibold text-[#120F1D]"
                   >
                     Importar PGN
                   </button>
                   <button
                     type="button"
                     onClick={() => setSubMode('editor')}
-                    className="min-h-[40px] rounded-lg border border-white/15 px-4 text-xs font-medium text-[#E6EBF5]"
+                    className="min-h-[40px] rounded-lg border border-white/15 px-4 text-xs font-medium text-[#F6F1FF]"
                   >
                     Abrir editor
                   </button>
@@ -1014,7 +1014,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                   currentAnalyzedMove &&
                   currentAnalyzedMove.classification &&
                   (!variationMode || Boolean(correctionFeedback)) && (
-                    <div className="rounded-xl border border-white/10 bg-[#1B2332] p-4">
+                    <div className="rounded-xl border border-white/10 bg-[#261F38] p-4">
                       {review && (
                         <CoachExplanation
                           data={review}
@@ -1051,9 +1051,9 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                             onClick={() => {
                               startCorrection(currentAnalyzedMove);
                             }}
-                            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-[#151B27] px-3 text-xs font-medium text-[#E6EBF5] hover:border-[#D4AF37]/50"
+                            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-[#1C172C] px-3 text-xs font-medium text-[#F6F1FF] hover:border-[#D4B4FF]/50"
                           >
-                            <RotateCcw className="h-3.5 w-3.5 shrink-0 text-[#D4AF37]" />
+                            <RotateCcw className="h-3.5 w-3.5 shrink-0 text-[#D4B4FF]" />
                             Reintentar jugada
                           </button>
                           {onAddMistakeToReview && (
@@ -1085,7 +1085,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                   )}
 
                 {reviewing && (
-                  <div role="status" className="rounded-xl bg-[#1B2332] p-3 text-sm text-[#F3D875]">
+                  <div role="status" className="rounded-xl bg-[#261F38] p-3 text-sm text-[#F3D875]">
                     <div className="flex items-center justify-between gap-2">
                       Revisando la partida · {analysisProgress}%
                       <button
@@ -1095,13 +1095,13 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                         Cancelar
                       </button>
                     </div>
-                    <progress className="w-full accent-[#D4AF37]" max="100" value={analysisProgress} />
+                    <progress className="w-full accent-[#D4B4FF]" max="100" value={analysisProgress} />
                   </div>
                 )}
                 {parsedGame.movesSan.length > 0 && !playback && !correction && (
                   <>
                     {/* Clickable move list (horizontal tape on mobile, wrapped grid on desktop) */}
-                    <div className="no-scrollbar max-h-56 overflow-x-auto rounded-xl border border-white/10 bg-[#151B27] p-2.5 md:overflow-y-auto md:p-3">
+                    <div className="no-scrollbar max-h-56 overflow-x-auto rounded-xl border border-white/10 bg-[#1C172C] p-2.5 md:overflow-y-auto md:p-3">
                       <div className="flex flex-nowrap gap-1.5 font-mono text-xs tabular-nums md:flex-wrap">
                         {parsedGame.movesSan.map((san, idx) => {
                           const am = activeGame?.analyzedMoves?.find((m) => m.ply === idx);
@@ -1116,8 +1116,8 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                               onClick={() => jumpToPly(idx + 1)}
                               className={`min-h-11 shrink-0 whitespace-nowrap rounded px-2 py-1.5 transition md:py-1 ${
                                 isCurrent
-                                  ? 'bg-[#D4AF37] font-semibold text-[#10141D]'
-                                  : 'bg-[#1B2332] text-[#E6EBF5] hover:bg-[#222C3E]'
+                                  ? 'bg-[#D4B4FF] font-semibold text-[#120F1D]'
+                                  : 'bg-[#261F38] text-[#F6F1FF] hover:bg-[#342A4B]'
                               }`}
                             >
                               {parsedGame.fens[idx] ? moveNumber(parsedGame.fens[idx]) + ' ' : ''}
@@ -1130,8 +1130,8 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                     </div>
                   </>
                 )}
-                <div className="min-w-0 overflow-hidden rounded-xl border border-white/10 bg-[#1B2332] p-4">
-                  <label htmlFor="game-select" className="text-xs text-[#98A4BA]">
+                <div className="min-w-0 overflow-hidden rounded-xl border border-white/10 bg-[#261F38] p-4">
+                  <label htmlFor="game-select" className="text-xs text-[#B8ADCA]">
                     Partida seleccionada
                   </label>
                   <select
@@ -1139,7 +1139,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                     value={activeGame?.id ?? ''}
                     disabled={analyzing}
                     onChange={(e) => onSelectGame(e.target.value)}
-                    className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#151B27] px-3 py-2 text-sm text-[#E6EBF5]"
+                    className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#1C172C] px-3 py-2 text-sm text-[#F6F1FF]"
                   >
                     {games.map((g) => (
                       <option key={g.id} value={g.id}>
@@ -1153,7 +1153,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                       type="button"
                       disabled={analyzing || !parsedGame.movesUci.length}
                       onClick={handleFullGameAnalysis}
-                      className="inline-flex min-h-[44px] min-w-0 flex-1 items-center justify-center gap-2 rounded-lg bg-[#D4AF37] px-3 text-xs font-semibold text-[#10141D] disabled:opacity-50"
+                      className="inline-flex min-h-[44px] min-w-0 flex-1 items-center justify-center gap-2 rounded-lg bg-[#D4B4FF] px-3 text-xs font-semibold text-[#120F1D] disabled:opacity-50"
                     >
                       {reviewing ? (
                         <>
@@ -1170,7 +1170,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                     <button
                       type="button"
                       onClick={handleExportPgn}
-                      className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg border border-white/15 px-3 text-xs text-[#E6EBF5]"
+                      className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg border border-white/15 px-3 text-xs text-[#F6F1FF]"
                     >
                       <Download className="h-3.5 w-3.5 shrink-0" />
                       PGN
@@ -1178,12 +1178,12 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                   </div>
                   {activeGame?.analyzedMoves?.length &&
                   activeGame.analyzedMoves.length < parsedGame.movesUci.length ? (
-                    <p className="mt-2 text-xs text-[#D4AF37]">
+                    <p className="mt-2 text-xs text-[#D4B4FF]">
                       Avance guardado: {activeGame.analyzedMoves.length}/{parsedGame.movesUci.length}. Reanuda con
                       el mismo modo de análisis.
                     </p>
                   ) : null}
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#98A4BA]">
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#B8ADCA]">
                     <label className="flex items-center gap-2">
                       <input
                         type="checkbox"
@@ -1213,14 +1213,14 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                   />
                 )}
                 {activeGame?.analyzedMoves?.length ? (
-                  <section className="rounded-xl border border-[#7853BA]/35 bg-[#1B2332] p-4">
+                  <section className="rounded-xl border border-[#9771D3]/35 bg-[#261F38] p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h2 className="font-semibold">Lección de tu partida</h2>
                       <select
                         aria-label="Bando para entrenar"
                         value={studyColor}
                         onChange={(e) => setStudyColor(e.target.value as 'w' | 'b')}
-                        className="min-h-[40px] rounded-lg border border-white/10 bg-[#151B27] px-2 text-xs"
+                        className="min-h-[40px] rounded-lg border border-white/10 bg-[#1C172C] px-2 text-xs"
                       >
                         <option value="w">Blancas</option>
                         <option value="b">Negras</option>
@@ -1232,7 +1232,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                           {bySkill.map(([skill, count]) => (
                             <span
                               key={skill}
-                              className="rounded-lg bg-[#10141D] px-2.5 py-2 text-xs text-[#CED8E7]"
+                              className="rounded-lg bg-[#120F1D] px-2.5 py-2 text-xs text-[#CED8E7]"
                             >
                               {SKILL_LABELS[skill]} · {count}
                             </span>
@@ -1250,7 +1250,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                             </button>
                           </div>
                         )}
-                        <p className="mt-2 text-xs text-[#98A4BA]">
+                        <p className="mt-2 text-xs text-[#B8ADCA]">
                           Practica los {personalMistakes.length} momentos con mayor pérdida de evaluación.{' '}
                           {activeGame.opponentType !== 'imported' && studyColor === activeGame.playerColor
                             ? 'Los errores de una partida propia se envían automáticamente a Repasos al terminar el análisis.'
@@ -1261,23 +1261,23 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                             <button
                               key={m.ply}
                               onClick={() => startCorrection(m)}
-                              className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#151B27] px-3 py-2 text-left text-xs"
+                              className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#1C172C] px-3 py-2 text-left text-xs"
                             >
                               <span>
                                 <strong>
                                   {moveNumber(m.fenBefore)} {formatSanEs(m.san)}
                                 </strong>
-                                <span className="ml-2 text-[#B497EE]">
+                                <span className="ml-2 text-[#CCADFF]">
                                   {SKILL_LABELS[m.learningSkill ?? criticalSkill(m)]}
                                 </span>
                               </span>
-                              <span className="shrink-0 text-[#D4AF37]">Corregir ›</span>
+                              <span className="shrink-0 text-[#D4B4FF]">Corregir ›</span>
                             </button>
                           ))}
                         </div>
                       </>
                     ) : (
-                      <p className="mt-2 text-sm text-[#98A4BA]">
+                      <p className="mt-2 text-sm text-[#B8ADCA]">
                         No se detectaron errores críticos de este bando en las jugadas revisadas.
                       </p>
                     )}
@@ -1285,23 +1285,23 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                 ) : null}
                 {/* Real eval chart (only rendered when Stockfish actually ran!) */}
                 {evalGraphPoints && (
-                  <div className="rounded-xl border border-white/10 bg-[#1B2332] p-3">
-                    <div className="mb-1 text-xs text-[#98A4BA]">Evaluación de la partida (blancas arriba)</div>
+                  <div className="rounded-xl border border-white/10 bg-[#261F38] p-3">
+                    <div className="mb-1 text-xs text-[#B8ADCA]">Evaluación de la partida (blancas arriba)</div>
                     <svg
                       viewBox="0 0 100 100"
                       preserveAspectRatio="none"
-                      className="h-20 w-full rounded bg-[#10141D]"
+                      className="h-20 w-full rounded bg-[#120F1D]"
                     >
                       <line
                         x1="0"
                         y1="50"
                         x2="100"
                         y2="50"
-                        stroke="#98A4BA"
+                        stroke="#B8ADCA"
                         strokeOpacity="0.3"
                         strokeWidth="0.6"
                       />
-                      <polyline fill="none" stroke="#D4AF37" strokeWidth="1.6" points={evalGraphPoints} />
+                      <polyline fill="none" stroke="#D4B4FF" strokeWidth="1.6" points={evalGraphPoints} />
                       {ply > 0 && ply <= (activeGame?.analyzedMoves?.length ?? 0) && (
                         <line
                           x1={((ply - 1) * 100) / Math.max(1, activeGame!.analyzedMoves!.length - 1)}
@@ -1323,7 +1323,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                         exitVariation();
                         setPly(Number(e.target.value));
                       }}
-                      className="h-10 w-full accent-[#D4AF37]"
+                      className="h-10 w-full accent-[#D4B4FF]"
                     />
                     <button
                       className="min-h-10 text-sm text-[#F3D875]"
@@ -1341,8 +1341,8 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
 
                 {/* Critical moments strip */}
                 {criticalMoments.length > 0 && (
-                  <div className="rounded-xl border border-white/10 bg-[#1B2332] p-3.5">
-                    <div className="mb-2 text-xs font-medium text-[#98A4BA]">
+                  <div className="rounded-xl border border-white/10 bg-[#261F38] p-3.5">
+                    <div className="mb-2 text-xs font-medium text-[#B8ADCA]">
                       Momentos críticos ({criticalMoments.length})
                     </div>
                     <div className="flex flex-wrap gap-1.5">
@@ -1356,7 +1356,7 @@ export const AnalyzeView: React.FC<AnalyzeViewProps> = ({
                               ? 'bg-[#EF4444]/18 text-red-200 hover:bg-[#EF4444]/30'
                               : m.classification === 'mistake'
                                 ? 'bg-amber-500/18 text-amber-200 hover:bg-amber-500/30'
-                                : 'bg-white/10 text-[#E6EBF5] hover:bg-white/20'
+                                : 'bg-white/10 text-[#F6F1FF] hover:bg-white/20'
                           }`}
                         >
                           {moveNumber(m.fenBefore)} {formatSanEs(m.san)}{' '}

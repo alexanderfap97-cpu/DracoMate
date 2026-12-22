@@ -93,31 +93,31 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   }, [answers]);
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-[#10141D]/95 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-[#120F1D]/95 backdrop-blur-sm">
       <div className="mx-auto flex min-h-full max-w-4xl items-center justify-center px-3 sm:px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         {stage === 'welcome' && (
-          <div className="w-full overflow-hidden rounded-2xl border border-[#D4AF37]/25 bg-[#1B2332] shadow-2xl">
-            <div className="relative h-48 sm:h-60 w-full overflow-hidden bg-[#10141D]">
+          <div className="w-full overflow-hidden rounded-2xl border border-[#D4B4FF]/25 bg-[#261F38] shadow-2xl">
+            <div className="relative h-48 sm:h-60 w-full overflow-hidden bg-[#120F1D]">
               <img
                 src="/art/academy_hero_banner_1797614811214.webp"
                 alt="Fortaleza de la Academia del Dragón sobre acantilados de obsidiana"
                 referrerPolicy="no-referrer"
                 className="h-full w-full object-cover"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#1B2332] via-[#10141D]/45 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#261F38] via-[#120F1D]/45 to-transparent" />
               <div className="absolute bottom-4 left-5 right-5">
-                <p className="text-xs font-medium tracking-wide text-[#D4AF37]">
-                  DracoMate · Ajedrez para un jugador
+                <p className="text-xs font-medium tracking-wide text-[#D4B4FF]">
+                  DracoMate · Rumbo a 600
                 </p>
-                <h1 className="mt-1 text-2xl sm:text-3xl font-bold text-[#E6EBF5]">
+                <h1 className="mt-1 text-2xl sm:text-3xl font-bold text-[#F6F1FF]">
                   Academia del Dragón
                 </h1>
               </div>
             </div>
 
             <div className="p-5 sm:p-7">
-              <p className="max-w-2xl text-sm sm:text-base leading-relaxed text-[#E6EBF5]/90">
-                Ya sabes mover las piezas. Ahora aprende a desarrollarlas con un propósito, detectar amenazas y calcular la respuesta rival. El diagnóstico adapta tu práctica a lo que ya dominas.
+              <p className="max-w-2xl text-sm sm:text-base leading-relaxed text-[#F6F1FF]/90">
+                En Aprender encontrarás Rumbo a 600, una ruta de 28 días para detectar amenazas, desarrollar tus piezas y encontrar mates. El diagnóstico personaliza tus ejercicios.
               </p>
 
               <div className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -126,7 +126,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                   return (
                     <div
                       key={id}
-                      className="flex items-center gap-3 rounded-xl border border-white/10 bg-[#151B27] p-3"
+                      className="flex items-center gap-3 rounded-xl border border-white/10 bg-[#1C172C] p-3"
                     >
                       <img
                         src={m.portraitUrl}
@@ -135,9 +135,9 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                         className="h-14 w-14 shrink-0 rounded-xl object-cover border border-white/10"
                       />
                       <div className="min-w-0">
-                        <div className="text-sm font-semibold text-[#E6EBF5]">{m.name}</div>
-                        <div className="text-xs text-[#D4AF37]">{m.title}</div>
-                        <p className="mt-0.5 text-xs text-[#98A4BA] line-clamp-2">{m.personality}</p>
+                        <div className="text-sm font-semibold text-[#F6F1FF]">{m.name}</div>
+                        <div className="text-xs text-[#D4B4FF]">{m.title}</div>
+                        <p className="mt-0.5 text-xs text-[#B8ADCA] line-clamp-2">{m.personality}</p>
                       </div>
                     </div>
                   );
@@ -148,7 +148,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setStage('exam')}
-                  className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#D4AF37] px-5 text-sm font-semibold text-[#10141D] transition hover:bg-[#E8C95F]"
+                  className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#D4B4FF] px-5 text-sm font-semibold text-[#120F1D] transition hover:bg-[#E7D1FF]"
                 >
                   <Compass className="h-4 w-4" />
                   Hacer examen de nivel (15 posiciones)
@@ -156,13 +156,13 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                 <button
                   type="button"
                   onClick={onSkipAssessment}
-                  className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl border border-white/15 bg-[#151B27] px-5 text-sm font-medium text-[#E6EBF5] transition hover:border-[#D4AF37]/50"
+                  className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl border border-white/15 bg-[#1C172C] px-5 text-sm font-medium text-[#F6F1FF] transition hover:border-[#D4B4FF]/50"
                 >
-                  <BookOpen className="h-4 w-4 text-[#D4AF37]" />
+                  <BookOpen className="h-4 w-4 text-[#D4B4FF]" />
                   Ir a la academia
                 </button>
               </div>
-              <p className="mt-3 text-center text-xs text-[#98A4BA]">
+              <p className="mt-3 text-center text-xs text-[#B8ADCA]">
                 Sin examen empezarás por desarrollo y táctica. Puedes elegir otra unidad cuando quieras.
               </p>
             </div>
@@ -170,28 +170,28 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
         )}
 
         {stage === 'exam' && current && (
-          <div className="w-full rounded-2xl border border-white/10 bg-[#1B2332] p-4 sm:p-6 shadow-2xl">
+          <div className="w-full rounded-2xl border border-white/10 bg-[#261F38] p-4 sm:p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between gap-3">
               <div>
-                <div className="text-xs text-[#D4AF37]">
+                <div className="text-xs text-[#D4B4FF]">
                   Examen inicial · {SKILL_LABELS[current.skill]}
                 </div>
-                <h2 className="text-lg font-semibold text-[#E6EBF5]">
+                <h2 className="text-lg font-semibold text-[#F6F1FF]">
                   Posición {index + 1} de {PLACEMENT_QUESTIONS.length}
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={onSkipAssessment}
-                className="text-xs text-[#98A4BA] hover:text-white whitespace-nowrap"
+                className="text-xs text-[#B8ADCA] hover:text-white whitespace-nowrap"
               >
                 Saltar examen
               </button>
             </div>
 
-            <div className="mb-4 h-1.5 w-full overflow-hidden rounded-full bg-[#10141D]">
+            <div className="mb-4 h-1.5 w-full overflow-hidden rounded-full bg-[#120F1D]">
               <div
-                className="h-full rounded-full bg-[#D4AF37] transition-all duration-300"
+                className="h-full rounded-full bg-[#D4B4FF] transition-all duration-300"
                 style={{width: `${((index + (feedback ? 1 : 0)) / PLACEMENT_QUESTIONS.length) * 100}%`}}
               />
             </div>
@@ -208,8 +208,8 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                 />
               </div>
               <div className="flex min-w-0 flex-col gap-4">
-                <div className="rounded-xl border border-white/10 bg-[#151B27] p-4">
-                  <p className="text-sm sm:text-base leading-relaxed text-[#E6EBF5]">
+                <div className="rounded-xl border border-white/10 bg-[#1C172C] p-4">
+                  <p className="text-sm sm:text-base leading-relaxed text-[#F6F1FF]">
                     {localizeNotationTextEs(current.prompt)}
                   </p>
                 </div>
@@ -230,13 +230,13 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                         {feedback.ok ? 'Respuesta acertada' : 'Oportunidad de aprendizaje'}
                       </span>
                     </div>
-                    <p className="mt-1.5 text-sm text-[#E6EBF5]/90">
+                    <p className="mt-1.5 text-sm text-[#F6F1FF]/90">
                       {localizeNotationTextEs(feedback.text)}
                     </p>
                     <button
                       type="button"
                       onClick={handleNext}
-                      className="mt-4 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[#D4AF37] px-4 text-sm font-semibold text-[#10141D] hover:bg-[#E8C95F]"
+                      className="mt-4 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[#D4B4FF] px-4 text-sm font-semibold text-[#120F1D] hover:bg-[#E7D1FF]"
                     >
                       {index + 1 >= PLACEMENT_QUESTIONS.length ? 'Ver resultado' : 'Siguiente posición'}
                       <ArrowRight className="h-4 w-4" />
@@ -249,26 +249,26 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
         )}
 
         {stage === 'result' && (
-          <div className="w-full max-w-xl rounded-2xl border border-[#D4AF37]/30 bg-[#1B2332] p-6 shadow-2xl">
+          <div className="w-full max-w-xl rounded-2xl border border-[#D4B4FF]/30 bg-[#261F38] p-6 shadow-2xl">
             <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#D4AF37]/15 text-[#D4AF37]">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#D4B4FF]/15 text-[#D4B4FF]">
                 <Award className="h-6 w-6" />
               </div>
               <div>
-                <div className="text-xs text-[#D4AF37]">Diagnóstico inicial completado</div>
-                <h2 className="text-xl font-bold text-[#E6EBF5]">
+                <div className="text-xs text-[#D4B4FF]">Diagnóstico inicial completado</div>
+                <h2 className="text-xl font-bold text-[#F6F1FF]">
                   {summary.totalOk} de {PLACEMENT_QUESTIONS.length} aciertos
                 </h2>
               </div>
             </div>
 
-            <p className="mt-3 text-sm text-[#E6EBF5]/90">
+            <p className="mt-3 text-sm text-[#F6F1FF]/90">
               Nivel pedagógico orientativo:{' '}
-              <strong className="font-mono text-[#D4AF37]">{summary.estimatedEloBand}</strong> (no
+              <strong className="font-mono text-[#D4B4FF]">{summary.estimatedEloBand}</strong> (no
               equivale automáticamente a ratings externos).
             </p>
 
-            <p className="mt-3 text-sm text-[#D4AF37]">{summary.recommendedUnitId==='unit-3'?'Refuerza el desarrollo. Busca una jugada que active una pieza y cumpla una segunda tarea.':'Practica táctica. Calcula la mejor respuesta del rival antes de mover.'}</p>
+            <p className="mt-3 text-sm text-[#D4B4FF]">{summary.recommendedUnitId==='unit-3'?'Refuerza el desarrollo. Busca una jugada que active una pieza y cumpla una segunda tarea.':'Practica táctica. Calcula la mejor respuesta del rival antes de mover.'}</p>
             <div className="mt-4 space-y-2.5">
               {(Object.keys(summary.scores) as SkillKey[])
                 .filter((k) => summary.scores[k].total > 0)
@@ -278,17 +278,17 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                   return (
                     <div key={skill}>
                       <div className="flex items-center justify-between text-xs">
-                        <span className="text-[#E6EBF5]">{SKILL_LABELS[skill]}</span>
-                        <span className="font-mono text-[#98A4BA]">
+                        <span className="text-[#F6F1FF]">{SKILL_LABELS[skill]}</span>
+                        <span className="font-mono text-[#B8ADCA]">
                           {s.correct}/{s.total}
                         </span>
                       </div>
-                      <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[#10141D]">
+                      <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[#120F1D]">
                         <div
                           className="h-full rounded-full transition-all"
                           style={{
                             width: `${pct}%`,
-                            backgroundColor: pct >= 70 ? '#35C98A' : pct >= 40 ? '#D4AF37' : '#EF4444',
+                            backgroundColor: pct >= 70 ? '#35C98A' : pct >= 40 ? '#D4B4FF' : '#EF4444',
                           }}
                         />
                       </div>
@@ -307,7 +307,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                     estimatedEloBand: summary.estimatedEloBand,
                   })
                 }
-                className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#D4AF37] px-4 text-sm font-semibold text-[#10141D] hover:bg-[#E8C95F]"
+                className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#D4B4FF] px-4 text-sm font-semibold text-[#120F1D] hover:bg-[#E7D1FF]"
               >
                 Entrar a la Academia
                 <ArrowRight className="h-4 w-4" />
@@ -322,7 +322,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                   setFeedback(null);
                   setLastMove(null);
                 }}
-                className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-white/15 px-4 text-sm text-[#E6EBF5] hover:border-white/30"
+                className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-white/15 px-4 text-sm text-[#F6F1FF] hover:border-white/30"
               >
                 <RotateCcw className="h-4 w-4" />
                 Repetir

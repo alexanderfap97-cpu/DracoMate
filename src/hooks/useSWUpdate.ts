@@ -1,5 +1,5 @@
-import {useEffect, useState} from 'react';
-import {registerSW} from 'virtual:pwa-register';
+import { useEffect, useState } from 'react';
+import { registerSW } from 'virtual:pwa-register';
 
 interface SWUpdateState {
   needRefresh: boolean;
@@ -14,14 +14,19 @@ export function useSWUpdate(): SWUpdateState {
   const [updateFn, setUpdateFn] = useState<(() => Promise<void>) | null>(null);
 
   useEffect(() => {
-    if (
-      !import.meta.env.PROD ||
-      typeof window === 'undefined' ||
-      !('serviceWorker' in navigator)
-    ) {
+    if (!import.meta.env.PROD || typeof window === 'undefined' || !('serviceWorker' in navigator)) {
       return;
     }
+    let registration: ServiceWorkerRegistration | undefined;
+    const refresh = () => {
+      if (document.visibilityState === 'visible' && navigator.onLine)
+        void registration?.update().catch(() => undefined);
+    };
     const updateSW = registerSW({
+      onRegisteredSW(_, reg) {
+        registration = reg;
+        refresh();
+      },
       immediate: true,
       onOfflineReady() {
         setOfflineReady(true);
@@ -31,6 +36,12 @@ export function useSWUpdate(): SWUpdateState {
       },
     });
     setUpdateFn(() => updateSW);
+    window.addEventListener('online', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.removeEventListener('online', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
   }, []);
 
   return {
